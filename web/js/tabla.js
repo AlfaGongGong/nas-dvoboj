@@ -372,6 +372,7 @@ function napravi(host) {
 
   let modeli = null, ucitano = false;
   return {
+    slika() { r.render(sc, kam); return r.domElement.toDataURL('image/jpeg', 0.8); },
     stanje(s) {
       if (!modeli) modeli = window.FIGURE.slike(true) || {};
       na = s.na;

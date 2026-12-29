@@ -3,8 +3,8 @@ const R = require('../web/js/pravila.js');
 const K = require('./kartice.json');
 const TROJE = { 4: ['Dani', 0], 5: ['Ira', 0], 6: ['Jasa', 1] };
 const ne = { greska: 'To sada nije moguće' };
-const MINUTA = 60000, MILOST = 3000;
-const sat = (P, ctx) => { if (P.faza === 'pitanje') P.rok = (ctx.sada || 0) + MINUTA; };
+const MINUTA = 60000, MILOST = 3000, KARTA = 2800, ZADNJI = 100000;
+const sat = (P, ctx, uvod) => { if (P.faza === 'pitanje') P.rok = (ctx.sada || 0) + MINUTA + (uvod || 0); };
 /* rezultat bota po štandu: [najmanje, raspon] */
 const BOT = { streljana: [8, 18], cekic: [150, 110], memorija: [90, 60], ogledala: [50, 40], autici: [60, 50], procjena: [150, 100] };
 const domacin = (s, pr) => [s.domacin, 4, 5, 6].find(f => pr.has(f) && s.igraci.some(i => i.figura === f));
@@ -36,16 +36,20 @@ const udji = (soba, m, ctx) => {
 };
 
 /* rezultat štanda tek kad su svi prisutni odigrali, barem jedan po ekipi */
-const zakljuci = (soba, ctx) => {
+const zakljuci = (soba, ctx, silom) => {
   const P = soba.P;
   const b = [0, 1].map(e => soba.igraci.filter(i => i.ekipa === e && P.bodovi[i.figura] !== undefined).map(i => P.bodovi[i.figura]));
-  const ceka = soba.igraci.some(i => i.ekipa !== soba.botovi && ctx.prisutni.has(i.figura) && P.bodovi[i.figura] === undefined);
+  const ceka = !silom && soba.igraci.some(i => i.ekipa !== soba.botovi && ctx.prisutni.has(i.figura) && P.bodovi[i.figura] === undefined);
+  if (silom) [0, 1].forEach(e => { if (!b[e].length && soba.botovi !== e) b[e] = [0]; });
   let bot = null;
   if (botIma(soba) && !ceka && b[1 - soba.botovi].length) { const [od, ras] = BOT[P.izazov.igra]; bot = od + Math.floor(ctx.rnd() * ras); b[soba.botovi] = [bot]; }
   if (ceka || !b[0].length || !b[1].length) return { dogadjaj: { vrsta: 'bodovi' } };
+  const igra = P.izazov.igra, prosjek = b.map(x => x.reduce((s, v) => s + v, 0) / x.length);
+  const ploca = soba.igraci.filter(i => i.ekipa !== soba.botovi).map(i => ({ ime: i.ime, ekipa: i.ekipa, b: P.bodovi[i.figura] === undefined ? null : P.bodovi[i.figura] }));
+  if (bot !== null) ploca.push({ ime: '🤖 Bot', ekipa: soba.botovi, b: bot });
   const o = R.rezultat(P, b, ctx.rnd);
-  P.bodovi = {};
-  return { dogadjaj: { vrsta: 'stand', pobjednik: o.pobjednik, bot } };
+  P.bodovi = {}; P.rokI = null;
+  return { dogadjaj: { vrsta: 'stand', pobjednik: o.pobjednik, bot, igra, ploca, prosjek } };
 };
 
 const botIma = soba => soba.botovi === 0 || soba.botovi === 1;
@@ -85,7 +89,7 @@ const potez = (soba, ja, m, ctx) => {
   if (m.t === 'bot') {
     if (soba.botovi !== P.na || (ctx.sada || 0) - (soba.botAt || 0) < 700) return ne;
     soba.botAt = ctx.sada || 0;
-    if (R.vuci(P)) { sat(P, ctx); return { dogadjaj: { vrsta: 'vuci' } }; }
+    if (R.vuci(P)) { sat(P, ctx, KARTA); return { dogadjaj: { vrsta: 'vuci' } }; }
     const tocno = ctx.rnd() < 0.65;
     if (!R.odgovor(P, tocno, ctx.rnd)) return ne;
     sat(P, ctx);
@@ -93,8 +97,13 @@ const potez = (soba, ja, m, ctx) => {
   }
   if (m.t === 'bodovi') {
     if (P.faza !== 'izazov' || m.sjeme !== P.izazov.sjeme || !Number.isFinite(m.b) || m.b < 0) return ne;
+    if (!Object.keys(P.bodovi).length) P.rokI = (ctx.sada || 0) + ZADNJI;
     if (P.bodovi[ja] === undefined) P.bodovi[ja] = m.b;
     return zakljuci(soba, ctx);
+  }
+  if (m.t === 'zatvori') {
+    if (P.faza !== 'izazov' || m.sjeme !== P.izazov.sjeme || !P.rokI || (ctx.sada || 0) < P.rokI) return ne;
+    return zakljuci(soba, ctx, true);
   }
   /* pijesak je iscurio: svaki mobitel to smije javiti, vrijedi prvi */
   if (m.t === 'isteklo') {
@@ -106,7 +115,7 @@ const potez = (soba, ja, m, ctx) => {
   if (soba.botovi === P.na || (i.ekipa === P.na && soba.botovi !== 1 - P.na)) return ne;
   if (m.t === 'vuci') {
     if (!R.vuci(P)) return ne;
-    sat(P, ctx);
+    sat(P, ctx, KARTA);
     return { dogadjaj: { vrsta: 'vuci' } };
   }
   if (m.t === 'odgovor' && m.k === P.k && typeof m.tocno === 'boolean') {
@@ -123,7 +132,7 @@ const pogled = (soba, ja, prisutni, sada) => {
   const P = soba.P, i = soba.igraci.find(x => x.figura === ja);
   let v = null;
   if (P) {
-    v = { br: P.br, brI: P.brI || 0, na: P.na, poz: P.poz, faza: P.faza, k: P.k, izazov: P.izazov, pobjednik: P.pobjednik, odigrali: Object.keys(P.bodovi).map(Number) };
+    v = { br: P.br, brI: P.brI || 0, na: P.na, poz: P.poz, faza: P.faza, k: P.k, izazov: P.izazov, pobjednik: P.pobjednik, odigrali: Object.keys(P.bodovi).map(Number), rokI: P.rokI ? Math.max(0, P.rokI - (sada || 0)) : null };
     if (P.faza === 'pitanje') {
       const [pitanje, odgovor] = K[P.karta][P.na][P.k];
       v.pitanje = pitanje;

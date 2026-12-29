@@ -22,14 +22,6 @@ const list = (naslov, ...djeca) => {
   x.onclick = () => w.remove();
   w.append(el('h2', naslov), ...djeca, x); document.body.append(w); return w;
 };
-const PRAVILA_TEKST = [
-  'Dvije ekipe: Djeca i Roditelji. Cilj je prvi stići do pehara.',
-  'Ekipa koja nije na potezu vuče karticu, čita pitanje i sudi: Tačno ili Netačno. Svaki tačan odgovor je jedno polje, najviše tri po potezu.',
-  'Kod šatora je izazov: igraju obje ekipe, gleda se prosjek, a pobjednik ide 2 polja.',
-  'Na krajnjem izazovu pobjednik odmah osvaja igru.',
-  'Prije početka svaka ekipa bira svoj ulog. Tko izgubi, radi ga.',
-  'Protiv botova: sam vučeš karticu, odgovoriš, otkriješ odgovor i pošteno označiš.'
-];
 const vitrina = () => {
   const red = el('p', 'Brojim…');
   list('🏆 Vitrina pobjeda', red);
@@ -42,7 +34,7 @@ const stavka = (tekst, fn, moze) => { const b = el('button', tekst); b.disabled 
 gumb.onclick = () => {
   const I = window.IGRA, S = I.stanje(), glavni = !!S && S.domacin === S.ja, d = [];
   if (S && I.kljuc) d.push(stavka('📨 Pozovi', I.pozovi));
-  d.push(stavka('❓ Kako se igra', () => list('Kako se igra', ...PRAVILA_TEKST.map(t => el('p', t)))));
+  d.push(stavka('🎓 Vodič', () => window.POMOC.vodic()), stavka('📖 Pravila', () => window.POMOC.pravila()));
   if (glazba) d.push(glazba);
   d.push(stavka('🎬 Pogledaj uvod', () => location.reload()));
   if (S) d.push(stavka(S.botovi === null ? '🤖 Igraj protiv botova' : '👪 Isključi botove', () => I.salji({ t: 'botovi', da: S.botovi === null }), glavni));

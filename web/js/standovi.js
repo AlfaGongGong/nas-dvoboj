@@ -21,6 +21,7 @@
       kraj: b => { if (kraj) return; kraj = true; satovi.forEach(e.stani); gotovo(Math.max(0, Math.round(b))); }
     };
     S[igra].igraj(a);
+    return () => { kraj = true; satovi.forEach(e.stani); };
   };
 
   const SREDINA = 'position:absolute;left:0;right:0;text-align:center;';

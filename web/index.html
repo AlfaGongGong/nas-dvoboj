@@ -23,6 +23,20 @@ body.tabla3d.pitanje #e{max-height:58vh}
 #polje b{position:absolute;font-size:52px;user-select:none}
 .sat{display:flex;gap:10px;align-items:center;justify-content:center;font-size:26px;font-weight:700}
 .sat.hitno{color:#e0213f}
+#polje{border:3px solid #ffd23f}
+#polje::before{content:'';position:absolute;left:0;right:0;top:0;height:14px;z-index:2;pointer-events:none;background:repeating-linear-gradient(90deg,#ff4f6d 0 22px,#fff4d6 22px 44px)}
+#polje::after{content:'';position:absolute;left:0;right:0;bottom:0;height:10px;z-index:2;pointer-events:none;background:radial-gradient(circle,#ffe98a 3px,transparent 4px) 0 0/22px 10px;animation:zaruljice .8s steps(2) infinite}
+@keyframes zaruljice{to{background-position:22px 0}}
+#polje.s-streljana{background:linear-gradient(#24145c,#7a2a6a)}
+#polje.s-cekic{background:linear-gradient(#10324f,#5a2a14)}
+#polje.s-memorija{background:linear-gradient(#10463f,#1d1a4a)}
+#polje.s-ogledala{background:linear-gradient(135deg,#1b3b6e,#6a8fc4 50%,#1b3b6e)}
+#polje.s-autici{background:repeating-linear-gradient(90deg,#26262f 0 32.8%,#8d8d9a 32.8% 33.3%)}
+#polje.s-procjena{background:linear-gradient(#0b2a52,#3a1a6e)}
+.ploca{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:#0b0824dd;padding:16px}
+.ploca>div{background:#1d1a4a;border:3px solid #ffd23f;border-radius:22px;padding:14px;width:100%;max-width:330px;max-height:100%;overflow:auto}
+.konfeti{position:fixed;top:-12px;width:9px;height:14px;z-index:40;pointer-events:none;animation:pad linear forwards}
+@keyframes pad{to{transform:translateY(105vh) rotate(720deg)}}
 </style></head><body><h1>🎡 Porodični dvoboj</h1><div id="tabla"></div><div id="e"></div>
 <script src="vendor/three.min.js"></script>
 <script src="js/pravila.js"></script>
@@ -31,169 +45,7 @@ body.tabla3d.pitanje #e{max-height:58vh}
 <script src="js/standovi.js"></script>
 <script src="js/karte.js"></script>
 <script src="js/tabla.js"></script>
-<script>
-(() => {
-const mem = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-const q = new URLSearchParams(location.search);
-if (/^[0-9a-f]{32}$/.test(q.get('kljuc') || '')) { mem.set('pd-kljuc', q.get('kljuc')); q.delete('kljuc'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
-const kljuc = mem.get('pd-kljuc'), E = document.getElementById('e'), SL = FIGURE.slike(), EKIPE = ['Djeca', 'Roditelji'];
-const tabla = TABLA.napravi(document.getElementById('tabla'));
-let kod = q.get('soba'), ws, upis, stop = false, S = null, poruka = '', igram = false, botSat = null, otkriven = '';
-const moji = {};
-const novo = (t, tekst, klasa) => { const x = document.createElement(t); if (tekst) x.textContent = tekst; if (klasa) x.className = klasa; return x; };
-const gumb = (t, fn, k) => { const b = novo('button', t, k); b.onclick = fn; return b; };
-const prikazi = (...d) => E.replaceChildren(...d.filter(Boolean));
-const salji = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const slika = n => { const s = novo('img'); s.src = SL[n] || ''; s.alt = '🎢'; return s; };
-
-function spoji() {
-  stop = false; prikazi(novo('p', 'Spajam…'));
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/soba/' + kod);
-  ws.onopen = () => { const t = mem.get('pd-soba-' + kod); salji(kljuc ? { t: 'udji', kljuc } : t ? { t: 'udji', tajna: t } : Object.assign({ t: 'udji' }, upis)); };
-  ws.onmessage = e => {
-    if (e.data === 'pong') return;
-    const m = JSON.parse(e.data);
-    if (m.t === 'usao') return mem.set('pd-soba-' + kod, m.tajna);
-    if (m.t === 'greska') {
-      if (S) return;
-      stop = true; ws.close(); return prikazi(novo('p', m.poruka), gumb('Ponovno', pocetak));
-    }
-    const d = m.dogadjaj || {};
-    if (d.vrsta === 'odgovor') poruka = d.tocno ? '✅ Tačno!' : '❌ Netačno';
-    if (d.isteklo) poruka = '⌛ Vrijeme je isteklo!';
-    if (d.vrsta === 'stand') poruka = d.pobjednik === null ? '🤝 Neriješeno, igra se ponovno' : '🎯 Štand su dobili: ' + EKIPE[d.pobjednik];
-    if (d.vrsta === 'odgovor') tabla.zvuk(d.tocno ? 'tocno' : 'netocno');
-    if (d.vrsta === 'stand') tabla.zvuk('stand');
-    if (d.vrsta === 'stand' && d.bot !== null && d.bot !== undefined) poruka += ' (bot: ' + d.bot + ')';
-    if (d.vrsta === 'kreni' || d.vrsta === 'nova') poruka = '';
-    S = m.soba;
-    const Q = S.P;
-    rok = Q && Q.faza === 'pitanje' && Q.ostalo !== null ? Date.now() + Q.ostalo : 0;
-    if (!Q || Q.faza !== 'pitanje' || otkriven !== Q.pitanje) stao = null;
-    botPotez();
-    if (!igram) crtaj();
-  };
-  ws.onclose = () => { if (!stop) { if (!igram) prikazi(novo('p', 'Veza je pukla…')); setTimeout(spoji, 2500); } };
-}
-setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 20000);
-
-/* kad su botovi na potezu, uređaj ih pogurne; poslužitelj odlučuje */
-function botPotez() {
-  clearTimeout(botSat);
-  const P = S && S.P;
-  if (!P || S.botovi !== P.na || (P.faza !== 'vuci' && P.faza !== 'pitanje')) return;
-  const cekaj = mem.get('pd-brzo') === '1' ? 900 : P.faza === 'vuci' ? 2200 : 4500;
-  botSat = setTimeout(() => { salji({ t: 'bot' }); botSat = setTimeout(botPotez, 2500); }, cekaj);
-}
-
-function pozovi() {
-  const url = location.origin + '/?soba=' + kod;
-  if (navigator.share) navigator.share({ title: 'Porodični dvoboj', url }).catch(() => {});
-  else navigator.clipboard.writeText(url).then(() => { poruka = 'Poveznica kopirana'; crtaj(); });
-}
-
-/* štand: igra se u vlastitom polju, a na kraju šalje rezultat */
-function stand(igra, sjeme) {
-  if (igram) return;
-  igram = true;
-  tabla.vidi(false);
-  const st = STANDOVI[igra], polje = novo('div'), broj = novo('h2'); polje.id = 'polje';
-  prikazi(novo('p', st.ikona + ' ' + st.opis), broj, polje);
-  STANDOVI.pokreni(igra, sjeme, polje, broj, b => { igram = false; tabla.vidi(true); moji[sjeme] = b; poruka = 'Tvoj rezultat: ' + b; salji({ t: 'bodovi', sjeme, b }); crtaj(); });
-}
-
-/* pješčani sat: jedna minuta po pitanju */
-let rok = 0, stao = null, zadnjiSek = 0, javljeno = 0;
-function pjescani() {
-  const d = novo('div', '', 'sat');
-  d.id = 'sat';
-  d.innerHTML = '<svg width="30" height="44" viewBox="0 0 30 44"><path class="gore" fill="#f2b526"/><path class="dolje" fill="#f2b526"/><line class="mlaz" x1="15" y1="22" x2="15" y2="41" stroke="#f2b526" stroke-width="1.5"/><path d="M3 2H27M3 42H27M5 2C5 14 14 18 14 22S5 30 5 42M25 2C25 14 16 18 16 22S25 30 25 42" fill="none" stroke="#201040" stroke-width="2.5" stroke-linecap="round"/></svg><span></span>';
-  d.osvjezi = ms => {
-    const f = Math.max(0, Math.min(1, ms / 60000)), g = 21 - 16 * f, h = 41 - 15 * (1 - f);
-    d.querySelector('.gore').setAttribute('d', f ? 'M' + (15 - 9 * f) + ' ' + g + 'H' + (15 + 9 * f) + 'L15 21Z' : '');
-    d.querySelector('.dolje').setAttribute('d', 'M6 41H24L15 ' + h + 'Z');
-    d.querySelector('.mlaz').style.display = f && stao === null ? '' : 'none';
-    d.querySelector('span').textContent = ms > 0 ? Math.ceil(ms / 1000) + ' s' : 'Isteklo!';
-    d.classList.toggle('hitno', ms <= 10000);
-  };
-  d.osvjezi(stao !== null ? stao : rok - Date.now());
-  return d;
-}
-setInterval(() => {
-  const P = S && S.P;
-  if (!P || P.faza !== 'pitanje' || !rok || stao !== null) return;
-  const o = rok - Date.now(), el = document.getElementById('sat'), sek = Math.ceil(o / 1000);
-  if (el) el.osvjezi(o);
-  if (sek !== zadnjiSek && sek > 0 && sek <= 10) tabla.zvuk('skok');
-  zadnjiSek = sek;
-  if (o < -3300 && Date.now() - javljeno > 2000) { javljeno = Date.now(); salji({ t: 'isteklo', br: P.br, k: P.k }); }
-}, 250);
-
-function crtaj() {
-  const P = S.P, ja = S.igraci.find(i => i.figura === S.ja), glavni = S.domacin === S.ja, d = [];
-  tabla.mala(!!P && P.faza === 'pitanje');
-  tabla.stanje({ poz: P ? P.poz : [0, 0], na: P ? P.na : 0, kraj: !!P && P.faza === 'kraj', igra: !!P,
-    karte: P ? { faza: P.faza, br: P.br || 0, brI: P.brI || 0, na: P.na, sjeme: P.izazov ? P.izazov.sjeme : 0 } : null,
-    figure: [0, 1].map(e => { const m = S.igraci.filter(i => i.ekipa === e), f = m.find(i => i.prisutan) || m[0]; return S.botovi === e ? (e ? 2 : 0) : f ? f.figura : null; }) });
-  [0, 1].forEach(e => {
-    const red = novo('div', '', 'ljudi');
-    red.append(novo('b', (P && P.na === e ? '👉 ' : '') + EKIPE[e] + ' '));
-    if (S.botovi === e) red.append(novo('span', '🤖 Bot'));
-    else S.igraci.filter(i => i.ekipa === e).forEach(i => { const s = novo('span'); s.append(slika(i.figura), novo('br'), (i.prisutan ? '' : '💤 ') + i.ime); red.append(s); });
-    d.push(red);
-  });
-  if (!P || P.faza === 'kraj') {
-    if (P) d.push(novo('h2', '🏆 Pobjednici: ' + EKIPE[P.pobjednik]), novo('div', EKIPE[1 - P.pobjednik] + ' rade: ' + PRAVILA.ULOZI[1 - P.pobjednik][S.ulog[1 - P.pobjednik]], 'k'));
-    [0, 1].forEach(e => d.push(novo('p', 'Ulog (' + EKIPE[e] + '): ' + (S.ulog[e] === null ? 'još nije odabran' : PRAVILA.ULOZI[e][S.ulog[e]]))));
-    if (!P) {
-      const izbor = novo('select');
-      izbor.append(new Option('Odaberi svoj ulog…', ''), ...PRAVILA.ULOZI[ja.ekipa].map((t, n) => new Option(t, n)));
-      izbor.value = S.ulog[ja.ekipa] === null ? '' : S.ulog[ja.ekipa];
-      izbor.onchange = () => { if (izbor.value !== '') salji({ t: 'ulog', i: +izbor.value }); };
-      d.push(izbor, novo('br'));
-      if (glavni) d.push(gumb(S.botovi === null ? '🤖 Igraj protiv botova' : '👪 Isključi botove', () => salji({ t: 'botovi', da: S.botovi === null })));
-      if (kljuc) d.push(gumb('📨 Pozovi', pozovi));
-    }
-    const spremni = [0, 1].every(e => S.ulog[e] !== null && (S.botovi === e || S.igraci.some(i => i.ekipa === e)));
-    if (glavni && spremni) d.push(gumb(P ? 'Nova igra' : '▶ Kreni', () => salji({ t: P ? 'opet' : 'kreni' })));
-    else d.push(novo('p', spremni ? 'Čeka se domaćin…' : 'Treba igrač i ulog u obje ekipe.'));
-    return prikazi(...d);
-  }
-  const staze = d.splice(0);
-  d.push(novo('p', poruka), novo('h3', 'Na potezu: ' + EKIPE[P.na]));
-  const botRed = S.botovi === P.na, sam = S.botovi === 1 - P.na, pitam = !botRed && (sam || ja.ekipa !== P.na);
-  if (P.faza === 'vuci') d.push(pitam ? gumb('🃏 Izvuci karticu', () => salji({ t: 'vuci' })) : novo('p', botRed ? '🤖 Bot je na potezu…' : EKIPE[1 - P.na] + ' izvlače karticu…'));
-  else if (P.faza === 'pitanje') {
-    const k = novo('div', '', 'k');
-    k.append(novo('small', 'Pitanje ' + (P.k + 1) + '/3'), pjescani(), novo('p', P.pitanje));
-    if (botRed) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('p', '🤖 Bot razmišlja…'));
-    else if (sam && otkriven !== P.pitanje) k.append(gumb('👀 Pokaži odgovor', () => { otkriven = P.pitanje; stao = Math.max(0, rok - Date.now()); crtaj(); }));
-    else if (pitam) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('br'), gumb('Tačno', () => salji({ t: 'odgovor', tocno: true, k: P.k }), 'da'), gumb('Netačno', () => salji({ t: 'odgovor', tocno: false, k: P.k }), 'ne'));
-    d.push(k);
-  } else {
-    const sjeme = P.izazov.sjeme, gotov = P.odigrali.includes(S.ja);
-    const st = STANDOVI[P.izazov.igra];
-    d.push(novo('h2', st.ikona + ' Izazov: ' + st.ime), novo('p', st.opis));
-    if (!gotov && moji[sjeme] !== undefined) salji({ t: 'bodovi', sjeme, b: moji[sjeme] });
-    if (!gotov && moji[sjeme] === undefined) d.push(gumb('🎯 Igraj', () => stand(P.izazov.igra, sjeme)));
-    else d.push(novo('p', 'Čekamo ostale…'), gumb('Provjeri', () => salji({ t: 'bodovi', sjeme, b: moji[sjeme] || 0 })));
-  }
-  prikazi(...d, ...staze);
-}
-
-function obrazac() {
-  const ime = novo('input'); ime.maxLength = 12; ime.placeholder = 'Tvoje ime';
-  const u = e => { if (!ime.value.trim()) return ime.focus(); upis = { ime: ime.value.trim(), ekipa: e }; spoji(); };
-  prikazi(ime, novo('br'), gumb('Igram s djecom', () => u(0)), gumb('Igram s roditeljima', () => u(1)));
-}
-function pocetak() {
-  if (kod && /^[a-z0-9]{8,16}$/.test(kod)) return kljuc || mem.get('pd-soba-' + kod) ? spoji() : obrazac();
-  if (!kljuc) return prikazi(novo('p', 'Za ulaz treba poziv.'));
-  prikazi(gumb('🌐 Nova soba', () => { kod = [...crypto.getRandomValues(new Uint8Array(10))].map(x => (x % 36).toString(36)).join(''); history.replaceState(null, '', '?soba=' + kod); spoji(); }));
-}
-window.IGRA = { stanje: () => S, salji, pozovi, kljuc: !!kljuc, novaSoba: () => { if (ws) { stop = true; ws.close(); } location.href = location.pathname; } };
-pocetak();
-})();
-</script>
+<script src="js/igra.js"></script>
+<script src="js/pomoc.js"></script>
 <script src="js/meni.js"></script>
 </body></html>
