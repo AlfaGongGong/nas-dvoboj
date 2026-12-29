@@ -20,48 +20,61 @@ const natpis = (tekst, boja, rub) => platno(512, 128, (g, w, h) => {
   g.fillStyle = boja; g.fillText(tekst, w / 2, h / 2, w - 20);
 });
 
-/* ---------- glazba: vlastiti vašarski valcer, sintetiziran u pregledniku ---------- */
+/* ---------- glazba: meki tonovi kao u Ne budi tatu, sve sintetizirano u pregledniku ---------- */
 const GLAZBA = (() => {
-  let ac, glavni, sat, korak = 0, kad = 0, tiho = false;
-  try { tiho = localStorage.getItem('pd-tiho') === '1'; } catch (e) {}
+  let ac, glavni, muz, sat, korak = 0, kad = 0, nacin = 0;   /* 0 lunapark, 1 šuljanje (kao nbt), 2 tišina */
+  try { nacin = (+localStorage.getItem('pd-glazba') || 0) % 3; } catch (e) {}
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
-  const ton = (n, t, traje, glas, tip) => {
+  const ton = (n, t, traje, jac, tip, cilj) => {
     const o = ac.createOscillator(), g = ac.createGain();
-    o.type = tip || 'triangle'; o.frequency.value = hz(n);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(glas, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + traje);
-    o.connect(g); g.connect(glavni); o.start(t); o.stop(t + traje + 0.05);
+    o.type = tip || 'sine'; o.frequency.value = hz(n);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(jac, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + traje);
+    o.connect(g); g.connect(cilj || glavni); o.start(t); o.stop(t + traje + 0.05);
   };
-  const MEL = [76,79,84, 83,81,79, 77,81,86, 84,83,81, 79,76,79, 81,79,77, 74,77,83, 84,0,0,
-               81,84,88, 86,84,81, 79,83,86, 84,0,79, 77,81,84, 83,79,74, 72,76,79, 84,0,0];
-  const BAS = [48,48,53,53,48,53,55,48, 53,53,55,48,53,55,48,48];
-  const DUR = 0.22;
+  const TEME = [
+    { korak: 0.3,
+      bas: [48,0,55,0, 45,0,52,0, 41,0,48,0, 43,0,50,0],
+      mel: [0,0,0,0,76,0,79,0, 0,0,0,0,72,0,76,0, 0,0,0,0,69,72,0,77, 0,0,0,0,74,0,71,0,
+            0,0,0,0,79,0,76,0, 0,0,0,0,81,79,0,76, 0,0,0,0,77,0,72,0, 0,0,74,0,72,0,0,0] },
+    { korak: 0.27,
+      bas: [45,0,52,0,45,0,51,52,44,0,52,0,41,0,40,0],
+      mel: [0,0,0,0,69,72,71,68,0,0,0,0,69,76,75,0,0,0,0,0,72,71,69,68,0,0,65,0,64,0,0,0] }
+  ];
   const sviraj = () => {
-    while (kad < ac.currentTime + 0.4) {
-      const n = korak % MEL.length, takt = Math.floor(n / 3) % BAS.length, b = BAS[takt];
-      if (MEL[n]) { ton(MEL[n], kad, DUR * 1.5, 0.09, 'square'); ton(MEL[n] + 12, kad, DUR, 0.035); }
-      if (n % 3 === 0) ton(b, kad, DUR * 1.6, 0.22);
-      else { ton(b + 16, kad, DUR * 0.6, 0.05); ton(b + 19, kad, DUR * 0.6, 0.05); }
-      kad += DUR; korak++;
+    const T = TEME[nacin]; if (!T) return;
+    if (kad < ac.currentTime) kad = ac.currentTime + 0.05;
+    while (kad < ac.currentTime + 0.35) {
+      const b = T.bas[korak % T.bas.length], m = T.mel[korak % T.mel.length];
+      if (b) ton(b, kad, 0.24, 0.3, 'triangle', muz);
+      if (m) { ton(m, kad, 0.6, 0.11, 'sine', muz); ton(m + 24, kad, 0.2, 0.018, 'sine', muz); }
+      if (korak % 4 === 2) ton(96, kad, 0.04, 0.012, 'triangle', muz);
+      kad += T.korak; korak++;
     }
   };
   const kreni = () => {
     if (!ac) {
       const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-      ac = new A(); glavni = ac.createGain(); glavni.gain.value = tiho ? 0 : 0.5;
-      const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3200; glavni.connect(f); f.connect(ac.destination);
+      ac = new A(); glavni = ac.createGain(); glavni.gain.value = nacin === 2 ? 0 : 0.8; glavni.connect(ac.destination);
+      muz = ac.createGain(); muz.gain.value = 0.5; muz.connect(glavni);
     }
     if (ac.state === 'suspended' && !document.hidden) ac.resume();
-    if (!sat) { kad = ac.currentTime + 0.1; sat = setInterval(sviraj, 120); }
+    if (!sat) { kad = ac.currentTime + 0.1; sat = setInterval(sviraj, 90); }
   };
   const zvuk = v => {
     if (!ac) return; const t = ac.currentTime + 0.01;
-    const niz = { tocno: [72,76,79,84], netocno: [52,46], skok: [79], stand: [67,72,76,79,76,84], pobjeda: [72,72,72,76,79,76,79,84,88] }[v] || [];
-    niz.forEach((n, i) => ton(n, t + i * 0.11, v === 'skok' ? 0.1 : 0.28, v === 'skok' ? 0.1 : 0.22, v === 'netocno' ? 'sawtooth' : 'square'));
+    const niz = { tocno: [72,76,79,84], netocno: [55,50], skok: [79], stand: [67,72,76,79,84], pobjeda: [72,72,72,76,79,76,79,84,88] }[v] || [];
+    niz.forEach((n, i) => ton(n, t + i * 0.11, v === 'skok' ? 0.12 : 0.35, v === 'skok' ? 0.12 : 0.22, 'triangle'));
   };
-  const utisaj = () => { tiho = !tiho; try { localStorage.setItem('pd-tiho', tiho ? '1' : '0'); } catch (e) {} if (glavni) glavni.gain.value = tiho ? 0 : 0.5; return tiho; };
+  const ikona = () => ['🎵', '🤫', '🔇'][nacin];
+  const promijeni = () => {
+    nacin = (nacin + 1) % 3; korak = 0;
+    try { localStorage.setItem('pd-glazba', nacin); } catch (e) {}
+    if (glavni) glavni.gain.value = nacin === 2 ? 0 : 0.8;
+    return ikona();
+  };
   document.addEventListener('pointerdown', kreni);
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
-  return { zvuk, utisaj, tiho: () => tiho };
+  return { zvuk, ikona, promijeni };
 })();
 
 /* ---------- 3D ---------- */
@@ -72,8 +85,10 @@ function napravi(host) {
   const T = THREE;
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setClearColor(0x0b0824);
   host.append(r.domElement);
-  const zvucnik = document.createElement('button'); zvucnik.textContent = GLAZBA.tiho() ? '🔇' : '🎵';
-  zvucnik.onclick = () => { zvucnik.textContent = GLAZBA.utisaj() ? '🔇' : '🎵'; }; host.append(zvucnik);
+  const zvucnik = document.createElement('button'); zvucnik.textContent = GLAZBA.ikona();
+  zvucnik.onclick = () => { zvucnik.textContent = GLAZBA.promijeni(); }; host.append(zvucnik);
+  const natrag = document.createElement('button'); natrag.textContent = '🎯'; natrag.className = 'natrag'; natrag.style.display = 'none'; host.append(natrag);
+  document.body.classList.add('tabla3d');
 
   const sc = new T.Scene(), kam = new T.PerspectiveCamera(36, 1, 0.1, 300);
   sc.add(new T.HemisphereLight(0xbfb4ff, 0x2a1650, 0.85));
@@ -170,7 +185,7 @@ function napravi(host) {
     [0xffd23f, 0xff4fbd, 0x3fd16a, 0x35c8ff].forEach((b, i) => snopovi.push(balon(sc, b, x + (i - 1.5) * 0.28, 1.4 + (i % 2) * 0.4, 5.6)));
   });
   const leteci = [...Array(8)].map((_, i) => balon(sc, [0xff4060, 0xffd23f, 0x35c8ff, 0xff4fbd][i % 4], (i % 2 ? 1 : -1) * (5.2 + i % 3), i, -8 + i * 2.1));
-  const zv = []; for (let i = 0; i < 400; i++) zv.push((Math.random() - 0.5) * 70, 1 + Math.random() * 14, -12 - Math.random() * 30);
+  const zv = []; for (let i = 0; i < 700; i++) { const a = Math.random() * PI * 2, d = 18 + Math.random() * 35; zv.push(Math.cos(a) * d, 1 + Math.random() * 14, Math.sin(a) * d); }
   const zg = new T.BufferGeometry(); zg.setAttribute('position', new T.Float32BufferAttribute(zv, 3));
   const zvijezde = new T.Points(zg, new T.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false })); sc.add(zvijezde);
   dodaj(sc, new T.SphereGeometry(1.1, 24, 18), svj(0xfff3c4), 6, 4, -16);
@@ -193,19 +208,46 @@ function napravi(host) {
   });
   const mjesto = (e, n) => { const [x, z] = W(...PUT[e][n]); return new T.Vector3(x + (n === 4 || n === 12 ? (e ? 0.55 : -0.55) : 0), 0.2, z + (n && n % 4 === 0 ? 0.7 : 0)); };
 
-  let na = 0, kraj = false, blizu = false, vidljivo = true, prvi = true, prije = 0, sljedeci = 0;
-  const meta = new T.Vector3(), sad = new T.Vector3(); let daljina = 30, sadD = 30, cijela = 30, sirina = 0, visina = 0;
-  const NAGIB = 0.98, smjer = new T.Vector3(0, Math.sin(NAGIB), Math.cos(NAGIB));
-  const postavi = (c, d) => { kam.position.copy(smjer).multiplyScalar(d).add(c); kam.lookAt(c); };
-  const tocke = [...rubovi.map(([x, z]) => new T.Vector3(x, 0, z)), new T.Vector3(0, 0, 9.7), new T.Vector3(0, 1.5, -8.4)];
+  let na = 0, kraj = false, vidljivo = true, prije = 0, sljedeci = 0, prati = true, prvi = true;
+  const sad = new T.Vector3(); let sadD = 30, sadK = 0, cijela = 30, sirina = 0, visina = 0, ploca = -1;
+  const NAGIB = 0.96;
+  const postavi = (c, d, kut) => { kam.position.set(c.x + Math.sin(kut) * Math.cos(NAGIB) * d, Math.sin(NAGIB) * d, c.z + Math.cos(kut) * Math.cos(NAGIB) * d); kam.lookAt(c); };
+  const tocke = [...rubovi.filter((_, i) => i !== 8 && i !== 9).map(([x, z]) => new T.Vector3(x, 0, z)), new T.Vector3(-3, 0, 10), new T.Vector3(3, 0, 10), new T.Vector3(0, 1.5, -8.4)];
   const srediste = new T.Vector3(0, 0, 0.5);
+  /* cijela tabla stane u dio zaslona iznad ploče s gumbima */
   const uklopi = () => {
-    for (cijela = 14; cijela < 90; cijela += 0.5) {
-      postavi(srediste, cijela); kam.updateMatrixWorld();
-      if (tocke.every(p => { const v = p.clone().project(kam); return Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98; })) break;
+    const dno = -1 + 2 * ploca / visina + 0.02;
+    for (cijela = 14; cijela < 120; cijela += 0.5) {
+      postavi(srediste, cijela, 0); kam.updateMatrixWorld();
+      if (tocke.every(p => { const v = p.clone().project(kam); return Math.abs(v.x) < 0.99 && v.y < 0.96 && v.y > dno; })) break;
     }
   };
-  r.domElement.onclick = () => { blizu = !blizu; };
+  /* kao u Ne budi tatu: jedan prst pomiče, dva zumiraju i okreću */
+  const prsti = new Map(); let razmak = 0, smjer = 0;
+  const c = r.domElement;
+  const rucno = () => { prati = false; natrag.style.display = ''; };
+  const zaprati = () => { prati = true; natrag.style.display = 'none'; };
+  natrag.onclick = zaprati;
+  const par = () => { const [a, b] = [...prsti.values()]; return [Math.hypot(b.x - a.x, b.y - a.y), Math.atan2(b.y - a.y, b.x - a.x)]; };
+  const granice = () => { sad.x = Math.max(-6, Math.min(6, sad.x)); sad.z = Math.max(-10, Math.min(11, sad.z)); sadD = Math.max(7, Math.min(cijela * 1.6, sadD)); };
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); prsti.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (prsti.size === 2) [razmak, smjer] = par(); });
+  c.addEventListener('pointermove', e => {
+    const p = prsti.get(e.pointerId); if (!p) return;
+    if (prsti.size === 1 && !p.vuce && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 10) return;
+    p.vuce = true; rucno();
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (prsti.size === 1) {
+      const k = sadD * 0.65 / visina;
+      sad.x -= (dx * Math.cos(sadK) + dy * Math.sin(sadK) / Math.sin(NAGIB)) * k;
+      sad.z -= (-dx * Math.sin(sadK) + dy * Math.cos(sadK) / Math.sin(NAGIB)) * k;
+    } else if (prsti.size === 2) {
+      const [d, s] = par(); sadD *= razmak / Math.max(d, 1);
+      sadK += Math.atan2(Math.sin(s - smjer), Math.cos(s - smjer)); razmak = d; smjer = s;
+    }
+    granice();
+  });
+  ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, e => prsti.delete(e.pointerId)));
+  c.addEventListener('wheel', e => { e.preventDefault(); rucno(); sadD *= e.deltaY > 0 ? 1.1 : 0.9; granice(); }, { passive: false });
 
   const kadar = ms => {
     requestAnimationFrame(kadar);
@@ -213,7 +255,11 @@ function napravi(host) {
     if (!vidljivo || document.hidden) return;
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    if (w !== sirina || h !== visina) { sirina = w; visina = h; r.setSize(w, h); kam.aspect = w / h; kam.updateProjectionMatrix(); uklopi(); }
+    const ph = Math.min(document.getElementById('e').offsetHeight, h * 0.6);
+    if (w !== sirina || h !== visina || Math.abs(ph - ploca) > 4) {
+      sirina = w; visina = h; ploca = ph; r.setSize(w, h); kam.aspect = w / h;
+      kam.clearViewOffset(); kam.setViewOffset(w, h, 0, ph / 2, w, h); uklopi();
+    }
 
     kotac.rotation.z = t * 0.25; kabine.forEach(k => { k.rotation.z = -kotac.rotation.z; });
     vrt.rotation.y = t * 0.6; konji.forEach((k, i) => { k.position.y = 0.8 + Math.sin(t * 3 + i * 1.7) * 0.16; });
@@ -233,7 +279,7 @@ function napravi(host) {
         poz.lerp(mjesto(e, dalje), k); poz.y += Math.sin(k * PI) * 1.1;
         if (p.t >= 1) { p.sad = dalje; p.t = 0; GLAZBA.zvuk('skok'); }
       } else poz.y += Math.abs(Math.sin(t * (e === na ? 5 : 2))) * (e === na || kraj ? 0.14 : 0.03);
-      p.g.position.copy(poz); p.g.rotation.y = Math.sin(t * 1.4 + e * 2) * 0.18 - 0.25;
+      p.g.position.copy(poz); p.g.rotation.order = 'YXZ'; p.g.rotation.y = sadK + Math.sin(t * 1.4 + e * 2) * 0.18 - 0.25;
       p.prsten.visible = p.g.visible && e === na && !kraj && p.sad === p.cilj;
       p.prsten.position.set(poz.x, 0.3, poz.z); p.prsten.scale.setScalar(1 + Math.sin(t * 5) * 0.1);
     });
@@ -247,12 +293,13 @@ function napravi(host) {
       if (q.t > 1.6) { sc.remove(q.o); q.o.geometry.dispose(); q.o.material.dispose(); rakete.splice(i, 1); }
     }
 
-    /* kamera: cijela tabla, a približi se dok figura skače (ili na dodir) */
-    const prati = hoda || (blizu && igraci[na].g.visible ? igraci[na] : null);
-    if (prati) { meta.copy(prati.g.position).setY(0); daljina = cijela * 0.48; }
-    else { meta.copy(srediste); daljina = cijela; }
-    const k = prvi ? 1 : Math.min(dt * 3, 1); prvi = false;
-    sad.lerp(meta, k); sadD += (daljina - sadD) * k; postavi(sad, sadD);
+    /* kamera: sama prati skok figure; rukom pomaknut pogled ostaje do 🎯 ili idućeg poteza */
+    if (prati) {
+      const meta = hoda ? hoda.g.position.clone().setY(0) : srediste, d = hoda ? cijela * 0.55 : cijela;
+      const k = prvi ? 1 : Math.min(dt * 3, 1); prvi = false;
+      sad.lerp(meta, k); sadD += (d - sadD) * k; sadK -= Math.atan2(Math.sin(sadK), Math.cos(sadK)) * k;
+    }
+    postavi(sad, sadD, sadK);
     r.render(sc, kam);
   };
   requestAnimationFrame(kadar);
@@ -272,13 +319,14 @@ function napravi(host) {
           p.g.visible = !!modeli[f];
         }
         const c = s.poz[e];
+        if (ucitano && c !== p.cilj && !prsti.size) zaprati();
         if (!ucitano || c < p.cilj) { p.sad = c; p.t = 0; }
         p.cilj = c;
       });
       ucitano = s.igra;
     },
-    vidi(da) { vidljivo = da; host.style.display = da ? '' : 'none'; },
-    mala(da) { host.classList.toggle('mala', da); },
+    vidi(da) { vidljivo = da; host.style.display = da ? '' : 'none'; document.body.classList.toggle('tabla3d', da); },
+    mala(da) { document.body.classList.toggle('pitanje', da); },
     zvuk: GLAZBA.zvuk
   };
 }
