@@ -51,3 +51,11 @@
 
   Object.assign(R, { STAJE, KRAJNJI, CILJ, IGRE, nova, vuci, odgovor, rezultat });
 })(typeof module === 'object' ? module.exports : (window.PRAVILA = {}));
+
+/* ulog: što ekipa radi ako izgubi; [djeca, roditelji] */
+(function (R) {
+  R.ULOZI = [
+    ['Pranje suđa tjedan dana', 'Iznošenje smeća tjedan dana', 'Pospremanje sobe 5 dana bez opomene', 'Postavljanje stola tjedan dana', 'Usisavanje cijelog stana', 'Doručak za roditelje', 'Slaganje opranog veša', 'Kafa za tatu 5 jutara', 'Jedna večer bez mobitela'],
+    ['Pizza za večeru dva puta', 'Palačinke za vikend', 'Filmska večer po izboru djece', 'Izlet po izboru djece', 'Tjedan bez jednog kućnog posla za djecu', 'Sladoled za sve', 'Sat duže budni za vikend', 'Kino', 'Ples uz pjesmu koju biraju djeca']
+  ];
+})(typeof module === 'object' ? module.exports : window.PRAVILA);

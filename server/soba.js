@@ -1,0 +1,92 @@
+/* Soba: tko smije što. Čista logika, testira se u node-u. */
+const R = require('../web/js/pravila.js');
+const K = require('./kartice.json');
+const TROJE = { 4: ['Dani', 0], 5: ['Ira', 0], 6: ['Jasa', 1] };
+const ne = { greska: 'To sada nije moguće' };
+const domacin = (s, pr) => [s.domacin, 4, 5, 6].find(f => pr.has(f) && s.igraci.some(i => i.figura === f));
+
+const udji = (soba, m, ctx) => {
+  const gr = greska => ({ greska });
+  const f = ctx.sazetak ? ctx.kljucevi[ctx.sazetak] : undefined;
+  if (ctx.sazetak && f === undefined) return gr('Poveznica ne vrijedi');
+  if (!soba) {
+    if (f === undefined) return gr('Soba ne postoji');
+    soba = { domacin: f, igraci: [], P: null, ulog: [null, null] };
+  }
+  let i;
+  if (f !== undefined) {
+    i = soba.igraci.find(x => x.figura === f);
+    if (!i) soba.igraci.push(i = { figura: f, ime: TROJE[f][0], ekipa: TROJE[f][1], tajna: ctx.tajna });
+  } else if (m.tajna) {
+    i = soba.igraci.find(x => x.tajna === m.tajna);
+    if (!i) return gr('Nepoznat igrač');
+  } else {
+    const ime = String(m.ime || '').trim().slice(0, 12);
+    const figura = [0, 1, 2].find(n => !soba.igraci.some(x => x.figura === n));
+    if (!ime || ![0, 1].includes(m.ekipa)) return gr('Upiši ime i ekipu');
+    if (figura === undefined) return gr('Soba je puna');
+    soba.igraci.push(i = { figura, ime, ekipa: m.ekipa, tajna: ctx.tajna });
+  }
+  return { soba, ja: i.figura, tajna: i.tajna };
+};
+
+/* rezultat štanda tek kad su svi prisutni odigrali, barem jedan po ekipi */
+const zakljuci = (soba, ctx) => {
+  const P = soba.P;
+  const b = [0, 1].map(e => soba.igraci.filter(i => i.ekipa === e && P.bodovi[i.figura] !== undefined).map(i => P.bodovi[i.figura]));
+  const ceka = soba.igraci.some(i => ctx.prisutni.has(i.figura) && P.bodovi[i.figura] === undefined);
+  if (ceka || !b[0].length || !b[1].length) return { dogadjaj: { vrsta: 'bodovi' } };
+  const o = R.rezultat(P, b, ctx.rnd);
+  P.bodovi = {};
+  return { dogadjaj: { vrsta: 'stand', pobjednik: o.pobjednik } };
+};
+
+const potez = (soba, ja, m, ctx) => {
+  const i = soba.igraci.find(x => x.figura === ja);
+  if (!i) return ne;
+  if (m.t === 'ulog') {
+    if (soba.P || !R.ULOZI[i.ekipa][m.i]) return ne;
+    soba.ulog[i.ekipa] = m.i;
+    return { dogadjaj: { vrsta: 'ulog' } };
+  }
+  if (m.t === 'kreni' || m.t === 'opet') {
+    const moze = m.t === 'kreni' ? !soba.P : soba.P && soba.P.faza === 'kraj';
+    const spremni = [0, 1].every(e => soba.ulog[e] !== null && soba.igraci.some(x => x.ekipa === e));
+    if (!moze || !spremni || ja !== domacin(soba, ctx.prisutni)) return ne;
+    soba.P = Object.assign(R.nova(K.length, ctx.rnd), { bodovi: {} });
+    return { dogadjaj: { vrsta: 'kreni' } };
+  }
+  const P = soba.P;
+  if (!P) return ne;
+  if (m.t === 'bodovi') {
+    if (P.faza !== 'izazov' || m.sjeme !== P.izazov.sjeme || !Number.isFinite(m.b) || m.b < 0) return ne;
+    if (P.bodovi[ja] === undefined) P.bodovi[ja] = m.b;
+    return zakljuci(soba, ctx);
+  }
+  /* karticu vuče i sudi ekipa koja nije na potezu */
+  if (i.ekipa === P.na) return ne;
+  if (m.t === 'vuci') return R.vuci(P) ? { dogadjaj: { vrsta: 'vuci' } } : ne;
+  if (m.t === 'odgovor' && m.k === P.k && typeof m.tocno === 'boolean' && R.odgovor(P, m.tocno, ctx.rnd))
+    return { dogadjaj: { vrsta: 'odgovor', tocno: m.tocno } };
+  return ne;
+};
+
+/* odgovor vidi samo ekipa koja pita */
+const pogled = (soba, ja, prisutni) => {
+  const P = soba.P, i = soba.igraci.find(x => x.figura === ja);
+  let v = null;
+  if (P) {
+    v = { na: P.na, poz: P.poz, faza: P.faza, k: P.k, izazov: P.izazov, pobjednik: P.pobjednik, odigrali: Object.keys(P.bodovi).map(Number) };
+    if (P.faza === 'pitanje') {
+      const [pitanje, odgovor] = K[P.karta][P.na][P.k];
+      v.pitanje = pitanje;
+      if (i && i.ekipa !== P.na) v.odgovor = odgovor;
+    }
+  }
+  return {
+    ja, domacin: domacin(soba, prisutni), ulog: soba.ulog, P: v,
+    igraci: soba.igraci.map(x => ({ figura: x.figura, ime: x.ime, ekipa: x.ekipa, prisutan: prisutni.has(x.figura) }))
+  };
+};
+
+module.exports = { udji, potez, pogled };
