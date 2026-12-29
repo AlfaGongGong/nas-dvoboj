@@ -87,7 +87,7 @@ function napravi(host) {
   host.append(r.domElement);
   const zvucnik = document.createElement('button'); zvucnik.textContent = GLAZBA.ikona();
   zvucnik.onclick = () => { zvucnik.textContent = GLAZBA.promijeni(); }; host.append(zvucnik);
-  const natrag = document.createElement('button'); natrag.textContent = '🎯'; natrag.className = 'natrag'; natrag.style.display = 'none'; host.append(natrag);
+  const natrag = document.createElement('button'); natrag.textContent = '🗺️'; natrag.className = 'natrag'; host.append(natrag);
   document.body.classList.add('tabla3d');
 
   const sc = new T.Scene(), kam = new T.PerspectiveCamera(36, 1, 0.1, 300);
@@ -225,9 +225,59 @@ function napravi(host) {
   /* kao u Ne budi tatu: jedan prst pomiče, dva zumiraju i okreću */
   const prsti = new Map(); let razmak = 0, smjer = 0;
   const c = r.domElement;
-  const rucno = () => { prati = false; natrag.style.display = ''; };
-  const zaprati = () => { prati = true; natrag.style.display = 'none'; };
-  natrag.onclick = zaprati;
+  /* zadano izbliza; gumb bira cijelu tablu, a nakon ručnog pomicanja vraća praćenje */
+  let cijelaTabla = false;
+  const ikona = () => { natrag.textContent = !prati ? '🎯' : cijelaTabla ? '🔍' : '🗺️'; };
+  const rucno = () => { prati = false; ikona(); };
+  const zaprati = () => { prati = true; ikona(); };
+  natrag.onclick = () => { if (!prati) prati = true; else cijelaTabla = !cijelaTabla; ikona(); };
+  const blizina = () => Math.min(cijela, Math.max(11, 7.4 / (0.65 * kam.aspect)));
+
+  /* ---------- uvod ---------- */
+  const stil = document.createElement('style');
+  stil.textContent = '#uvod{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:48px 14px 30px;box-sizing:border-box;touch-action:none}'
+    + '#uvod h2{margin:0;font-size:38px;line-height:1.1;color:#ffd23f;text-shadow:0 0 18px #ff4fbd,0 3px 0 #201040}#uvod p{margin:8px 0;font-size:21px;text-shadow:0 2px 6px #000}'
+    + '#uvod button{font:inherit;font-weight:700;border:0;border-radius:16px;padding:13px 22px;margin:6px;background:#ffd23f;color:#201040}#uvod button.tiho{background:rgba(45,36,102,.9);color:#fff}'
+    + 'body.uvod #e,body.uvod #tabla button{visibility:hidden}';
+  document.head.append(stil);
+  const el = (tag, tekst, klasa) => { const x = document.createElement(tag); if (tekst) x.textContent = tekst; if (klasa) x.className = klasa; return x; };
+  const sloj = el('div'); sloj.id = 'uvod';
+  const vrh = el('div'), dno = el('div'), opis = el('p', 'Noćni lunapark čeka');
+  vrh.append(el('h2', 'PORODIČNI DVOBOJ'), opis);
+  const ulaz = el('button', '🎟️ Uđi u lunapark'), preskoci = el('button', 'Preskoči ⏭', 'tiho');
+  dno.append(ulaz, preskoci); sloj.append(vrh, dno); document.body.append(sloj); document.body.classList.add('uvod');
+  let uvod = { t: 0, leti: false, glumci: [], prasak: 0 };
+  const zavrsiUvod = skok => {
+    if (!uvod) return;
+    uvod.glumci.forEach(g => sc.remove(g)); uvod = null; sloj.remove(); document.body.classList.remove('uvod');
+    igraci.forEach(p => { p.g.visible = p.g.children.length > 0; });
+    if (skok) prvi = true;
+  };
+  preskoci.onclick = () => zavrsiUvod(true);
+  ulaz.onclick = () => {
+    uvod.leti = true; uvod.t = 0; ulaz.remove(); GLAZBA.zvuk('stand');
+    if (!modeli) modeli = window.FIGURE.slike(true) || {};
+    [4, 5, 6].forEach(n => { if (!modeli[n]) return; const m = modeli[n].clone(); m.scale.setScalar(0.72); m.rotation.x = -0.3; m.visible = false; sc.add(m); uvod.glumci.push(m); });
+  };
+  /* [sekunda, x, z, udaljenost (dio cijele table), kut] */
+  const KADROVI = [[0, 0, 0.5, 1.7, -1.3], [3.5, 0, 0, 1.0, -0.35], [6, -2, -4, 0.5, 0.55], [8.5, 0, -4.5, 0.48, -0.4], [11, 0, 7.6, 0, 0], [13.5, 0, 7.6, 0, 0]];
+  const uvodniKadar = (dt, t) => {
+    if (uvod.leti) uvod.t += dt;
+    const s = uvod.t;
+    let i = 0; while (i < KADROVI.length - 2 && s > KADROVI[i + 1][0]) i++;
+    const a = KADROVI[i], b = KADROVI[i + 1], u = Math.max(0, Math.min(1, (s - a[0]) / (b[0] - a[0]))), m = u * u * (3 - 2 * u);
+    const l = n => a[n] + (b[n] - a[n]) * m, dalj = k => k[3] ? k[3] * cijela : blizina();
+    sad.set(l(1), 0, l(2)); sadD = dalj(a) + (dalj(b) - dalj(a)) * m; sadK = uvod.leti ? l(4) : -1.3 + Math.sin(t * 0.25) * 0.5;
+    igraci.forEach(p => { p.g.visible = false; });
+    if (!uvod.leti) return;
+    opis.textContent = s < 3.5 ? 'Noćni lunapark otvara vrata…' : s < 6 ? 'Šest šatora s izazovima' : s < 8.5 ? 'Jedan pehar' : s < 11 ? 'Dvije ekipe…' : 'Djeca protiv roditelja!';
+    if (s < 6 && t > uvod.prasak) { prasak(); uvod.prasak = t + 0.4; }
+    uvod.glumci.forEach((g, n) => {
+      const v = Math.max(0, Math.min(1, (s - 8.6 - n * 0.35) / 2));
+      g.visible = v > 0; g.position.set((n - 1) * 1.9, 0.2 + Math.abs(Math.sin(v * PI * 3)) * 0.7 + (v === 1 ? Math.abs(Math.sin(t * 5 + n)) * 0.25 : 0), 14 - 4.6 * v);
+    });
+    if (s > 13.5) zavrsiUvod(false);
+  };
   const par = () => { const [a, b] = [...prsti.values()]; return [Math.hypot(b.x - a.x, b.y - a.y), Math.atan2(b.y - a.y, b.x - a.x)]; };
   const granice = () => { sad.x = Math.max(-6, Math.min(6, sad.x)); sad.z = Math.max(-10, Math.min(11, sad.z)); sadD = Math.max(7, Math.min(cijela * 1.6, sadD)); };
   c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); prsti.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (prsti.size === 2) [razmak, smjer] = par(); });
@@ -255,7 +305,7 @@ function napravi(host) {
     if (!vidljivo || document.hidden) return;
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    const ph = Math.min(document.getElementById('e').offsetHeight, h * 0.6);
+    const ph = uvod ? 0 : Math.min(document.getElementById('e').offsetHeight, h * 0.6);
     if (w !== sirina || h !== visina || Math.abs(ph - ploca) > 4) {
       sirina = w; visina = h; ploca = ph; r.setSize(w, h); kam.aspect = w / h;
       kam.clearViewOffset(); kam.setViewOffset(w, h, 0, ph / 2, w, h); uklopi();
@@ -293,9 +343,20 @@ function napravi(host) {
       if (q.t > 1.6) { sc.remove(q.o); q.o.geometry.dispose(); q.o.material.dispose(); rakete.splice(i, 1); }
     }
 
-    /* kamera: sama prati skok figure; rukom pomaknut pogled ostaje do 🎯 ili idućeg poteza */
-    if (prati) {
-      const meta = hoda ? hoda.g.position.clone().setY(0) : srediste, d = hoda ? cijela * 0.55 : cijela;
+    /* kamera: izbliza uz figure; ručno pomaknut pogled ostaje do 🎯 ili idućeg poteza */
+    if (uvod) uvodniKadar(dt, t);
+    else if (prati) {
+      const meta = new T.Vector3();
+      let d = blizina();
+      if (hoda) { meta.copy(hoda.g.position).setY(0); meta.z -= 1; if (cijelaTabla) d = cijela * 0.55; }
+      else if (cijelaTabla) { meta.copy(srediste); d = cijela; }
+      else {
+        const [a, b] = igraci.map(p => p.g), moj = igraci[na].g;
+        if (a.visible && b.visible && a.position.distanceTo(b.position) < 5) meta.copy(a.position).add(b.position).multiplyScalar(0.5);
+        else if (moj.visible) meta.copy(moj.position);
+        else meta.set(0, 0, 9.4);
+        meta.y = 0; meta.z -= 1.8;
+      }
       const k = prvi ? 1 : Math.min(dt * 3, 1); prvi = false;
       sad.lerp(meta, k); sadD += (d - sadD) * k; sadK -= Math.atan2(Math.sin(sadK), Math.cos(sadK)) * k;
     }
