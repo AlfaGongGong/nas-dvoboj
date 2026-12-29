@@ -1,5 +1,5 @@
 /* Vinilne igračke u vagončićima. FIGURE.slike() vraća sličicu za svaku figuru. */
-window.FIGURE = { slike() {
+window.FIGURE = { slike(samoModeli) {
   try {
     const T = THREE, PI = Math.PI;
     const dodaj = (g, geo, boja, x, y, z) => { const m = new T.Mesh(geo, new T.MeshPhongMaterial({ color: boja, shininess: 90, specular: 0x777777 })); m.position.set(x, y, z); g.add(m); return m; };
@@ -37,6 +37,7 @@ window.FIGURE = { slike() {
     kugla(git, 0.34, 0xd62f3c, 0, 0, 0).scale.z = 0.25; kugla(git, 0.25, 0xd62f3c, 0, 0.32, 0).scale.z = 0.3; kocka(git, 0.1, 0.9, 0.08, 0x6b4226, 0, 0.9, 0);
     const gost = b => { const g = figura({ auto: b, trup: b }); kapa(g, 0x7a4a24, 0.34); kapa(g, b, 0.22); kugla(g, 0.14, 0xfff4d6, 0, 3.2, -0.3); return g; };
 
+    if (samoModeli) return { 0: gost(0xff4f6d), 1: gost(0x2f9bff), 2: gost(0x3fd16a), 4: dani, 5: ira, 6: jasa };
     const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(200, 240);
     const k = new T.PerspectiveCamera(34, 200 / 240, 0.1, 50); k.position.set(2.4, 3, 7.4); k.lookAt(0, 1.6, 0);
     const out = {};
