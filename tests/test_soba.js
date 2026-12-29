@@ -21,3 +21,23 @@ for (let n = 0; n < 5000 && s.P.faza !== 'kraj'; n++) {
 }
 assert.strictEqual(s.P.faza, 'kraj');
 console.log('soba OK');
+
+/* botovi: sam protiv računala do kraja */
+const c2 = { rnd: Math.random, prisutni: new Set([6]), sada: 0 };
+const b = ulaz(null, 'j').soba;
+assert(!L.potez(b, 6, { t: 'botovi', da: true }, c2).greska);
+assert.strictEqual(b.botovi, 0);
+L.potez(b, 6, { t: 'ulog', i: 1 }, c2);
+for (let g = 0; g < 50; g++) {
+  L.potez(b, 6, { t: 'nova' }, c2);
+  assert(!L.potez(b, 6, { t: 'kreni' }, c2).greska);
+  for (let n = 0; n < 5000 && b.P.faza !== 'kraj'; n++) {
+    c2.sada += 1000;
+    if (b.P.faza === 'izazov') assert(!L.potez(b, 6, { t: 'bodovi', sjeme: b.P.izazov.sjeme, b: Math.random() * 30 | 0 }, c2).greska);
+    else if (b.P.na === 0) { assert(L.potez(b, 6, { t: 'vuci' }, c2).greska); assert(!L.potez(b, 6, { t: 'bot' }, c2).greska); }
+    else if (b.P.faza === 'vuci') assert(!L.potez(b, 6, { t: 'vuci' }, c2).greska);
+    else { assert(L.pogled(b, 6, c2.prisutni).P.odgovor); assert(!L.potez(b, 6, { t: 'odgovor', k: b.P.k, tocno: Math.random() < 0.6 }, c2).greska); }
+  }
+  assert.strictEqual(b.P.faza, 'kraj');
+}
+console.log('botovi OK');

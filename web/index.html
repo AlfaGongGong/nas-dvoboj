@@ -15,7 +15,7 @@ button{background:#ffd23f;color:#201040;font-weight:700}
 body.tabla3d{padding:0;min-height:0;overflow:hidden}
 body.tabla3d h1{display:none}
 body.tabla3d #tabla{position:fixed;inset:0}
-body.tabla3d #e{position:fixed;left:0;right:0;bottom:0;max-height:42vh;overflow:auto;padding:4px 8px 8px;background:rgba(18,12,46,.9);border-radius:22px 22px 0 0;z-index:5}
+body.tabla3d #e{position:fixed;left:0;right:0;bottom:0;max-height:52vh;overflow:auto;padding:4px 8px 8px;background:rgba(18,12,46,.9);border-radius:22px 22px 0 0;z-index:5}
 body.tabla3d.pitanje #e{max-height:58vh}
 #e p,#e h2,#e h3{margin:6px 0}
 .k{background:#fff;color:#201040;border-radius:18px;padding:14px;font-size:21px}
@@ -34,7 +34,7 @@ const q = new URLSearchParams(location.search);
 if (/^[0-9a-f]{32}$/.test(q.get('kljuc') || '')) { mem.set('pd-kljuc', q.get('kljuc')); q.delete('kljuc'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
 const kljuc = mem.get('pd-kljuc'), E = document.getElementById('e'), SL = FIGURE.slike(), EKIPE = ['Djeca', 'Roditelji'];
 const tabla = TABLA.napravi(document.getElementById('tabla'));
-let kod = q.get('soba'), ws, upis, stop = false, S = null, poruka = '', igram = false;
+let kod = q.get('soba'), ws, upis, stop = false, S = null, poruka = '', igram = false, botSat = null, otkriven = '';
 const moji = {};
 const novo = (t, tekst, klasa) => { const x = document.createElement(t); if (tekst) x.textContent = tekst; if (klasa) x.className = klasa; return x; };
 const gumb = (t, fn, k) => { const b = novo('button', t, k); b.onclick = fn; return b; };
@@ -59,12 +59,24 @@ function spoji() {
     if (d.vrsta === 'stand') poruka = d.pobjednik === null ? '🤝 Neriješeno, igra se ponovno' : '🎯 Štand su dobili: ' + EKIPE[d.pobjednik];
     if (d.vrsta === 'odgovor') tabla.zvuk(d.tocno ? 'tocno' : 'netocno');
     if (d.vrsta === 'stand') tabla.zvuk('stand');
+    if (d.vrsta === 'stand' && d.bot !== null && d.bot !== undefined) poruka += ' (bot: ' + d.bot + ')';
+    if (d.vrsta === 'kreni' || d.vrsta === 'nova') poruka = '';
     S = m.soba;
+    botPotez();
     if (!igram) crtaj();
   };
   ws.onclose = () => { if (!stop) { if (!igram) prikazi(novo('p', 'Veza je pukla…')); setTimeout(spoji, 2500); } };
 }
 setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 20000);
+
+/* kad su botovi na potezu, uređaj ih pogurne; poslužitelj odlučuje */
+function botPotez() {
+  clearTimeout(botSat);
+  const P = S && S.P;
+  if (!P || S.botovi !== P.na || (P.faza !== 'vuci' && P.faza !== 'pitanje')) return;
+  const cekaj = mem.get('pd-brzo') === '1' ? 900 : P.faza === 'vuci' ? 2200 : 4500;
+  botSat = setTimeout(() => { salji({ t: 'bot' }); botSat = setTimeout(botPotez, 2500); }, cekaj);
+}
 
 function pozovi() {
   const url = location.origin + '/?soba=' + kod;
@@ -97,11 +109,12 @@ function crtaj() {
   const P = S.P, ja = S.igraci.find(i => i.figura === S.ja), glavni = S.domacin === S.ja, d = [];
   tabla.mala(!!P && P.faza === 'pitanje');
   tabla.stanje({ poz: P ? P.poz : [0, 0], na: P ? P.na : 0, kraj: !!P && P.faza === 'kraj', igra: !!P,
-    figure: [0, 1].map(e => { const m = S.igraci.filter(i => i.ekipa === e), f = m.find(i => i.prisutan) || m[0]; return f ? f.figura : null; }) });
+    figure: [0, 1].map(e => { const m = S.igraci.filter(i => i.ekipa === e), f = m.find(i => i.prisutan) || m[0]; return S.botovi === e ? (e ? 2 : 0) : f ? f.figura : null; }) });
   [0, 1].forEach(e => {
     const red = novo('div', '', 'ljudi');
     red.append(novo('b', (P && P.na === e ? '👉 ' : '') + EKIPE[e] + ' '));
-    S.igraci.filter(i => i.ekipa === e).forEach(i => { const s = novo('span'); s.append(slika(i.figura), novo('br'), (i.prisutan ? '' : '💤 ') + i.ime); red.append(s); });
+    if (S.botovi === e) red.append(novo('span', '🤖 Bot'));
+    else S.igraci.filter(i => i.ekipa === e).forEach(i => { const s = novo('span'); s.append(slika(i.figura), novo('br'), (i.prisutan ? '' : '💤 ') + i.ime); red.append(s); });
     d.push(red);
   });
   if (!P || P.faza === 'kraj') {
@@ -113,21 +126,24 @@ function crtaj() {
       izbor.value = S.ulog[ja.ekipa] === null ? '' : S.ulog[ja.ekipa];
       izbor.onchange = () => { if (izbor.value !== '') salji({ t: 'ulog', i: +izbor.value }); };
       d.push(izbor, novo('br'));
+      if (glavni) d.push(gumb(S.botovi === null ? '🤖 Igraj protiv botova' : '👪 Isključi botove', () => salji({ t: 'botovi', da: S.botovi === null })));
       if (kljuc) d.push(gumb('📨 Pozovi', pozovi));
     }
-    const spremni = [0, 1].every(e => S.ulog[e] !== null && S.igraci.some(i => i.ekipa === e));
+    const spremni = [0, 1].every(e => S.ulog[e] !== null && (S.botovi === e || S.igraci.some(i => i.ekipa === e)));
     if (glavni && spremni) d.push(gumb(P ? 'Nova igra' : '▶ Kreni', () => salji({ t: P ? 'opet' : 'kreni' })));
     else d.push(novo('p', spremni ? 'Čeka se domaćin…' : 'Treba igrač i ulog u obje ekipe.'));
     return prikazi(...d);
   }
   const staze = d.splice(0);
   d.push(novo('p', poruka), novo('h3', 'Na potezu: ' + EKIPE[P.na]));
-  const pitam = ja.ekipa !== P.na;
-  if (P.faza === 'vuci') d.push(pitam ? gumb('🃏 Izvuci karticu', () => salji({ t: 'vuci' })) : novo('p', EKIPE[1 - P.na] + ' izvlače karticu…'));
+  const botRed = S.botovi === P.na, sam = S.botovi === 1 - P.na, pitam = !botRed && (sam || ja.ekipa !== P.na);
+  if (P.faza === 'vuci') d.push(pitam ? gumb('🃏 Izvuci karticu', () => salji({ t: 'vuci' })) : novo('p', botRed ? '🤖 Bot je na potezu…' : EKIPE[1 - P.na] + ' izvlače karticu…'));
   else if (P.faza === 'pitanje') {
     const k = novo('div', '', 'k');
     k.append(novo('small', 'Pitanje ' + (P.k + 1) + '/3'), novo('p', P.pitanje));
-    if (pitam) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('br'), gumb('Tačno', () => salji({ t: 'odgovor', tocno: true, k: P.k }), 'da'), gumb('Netačno', () => salji({ t: 'odgovor', tocno: false, k: P.k }), 'ne'));
+    if (botRed) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('p', '🤖 Bot razmišlja…'));
+    else if (sam && otkriven !== P.pitanje) k.append(gumb('👀 Pokaži odgovor', () => { otkriven = P.pitanje; crtaj(); }));
+    else if (pitam) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('br'), gumb('Tačno', () => salji({ t: 'odgovor', tocno: true, k: P.k }), 'da'), gumb('Netačno', () => salji({ t: 'odgovor', tocno: false, k: P.k }), 'ne'));
     d.push(k);
   } else {
     const sjeme = P.izazov.sjeme, gotov = P.odigrali.includes(S.ja);
@@ -149,6 +165,9 @@ function pocetak() {
   if (!kljuc) return prikazi(novo('p', 'Za ulaz treba poziv.'));
   prikazi(gumb('🌐 Nova soba', () => { kod = [...crypto.getRandomValues(new Uint8Array(10))].map(x => (x % 36).toString(36)).join(''); history.replaceState(null, '', '?soba=' + kod); spoji(); }));
 }
+window.IGRA = { stanje: () => S, salji, pozovi, kljuc: !!kljuc, novaSoba: () => { if (ws) { stop = true; ws.close(); } location.href = location.pathname; } };
 pocetak();
 })();
-</script></body></html>
+</script>
+<script src="js/meni.js"></script>
+</body></html>
