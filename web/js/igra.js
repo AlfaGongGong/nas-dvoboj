@@ -136,7 +136,7 @@ function crtaj() {
   tabla.mala(!!P && P.faza === 'pitanje');
   tabla.stanje({ poz: P ? P.poz : [0, 0], na: P ? P.na : 0, kraj: !!P && P.faza === 'kraj', igra: !!P,
     karte: P ? { faza: P.faza, br: P.br || 0, brI: P.brI || 0, na: P.na, sjeme: P.izazov ? P.izazov.sjeme : 0 } : null,
-    figure: [0, 1].map(e => { const m = S.igraci.filter(i => i.ekipa === e), f = m.find(i => i.prisutan) || m[0]; return S.botovi === e ? (e ? 2 : 0) : f ? f.figura : null; }) });
+    figure: [0, 1].map(e => { const m = S.igraci.filter(i => i.ekipa === e), p = m.filter(i => i.prisutan), t = (p.length ? p : m).map(i => i.figura); return S.botovi === e ? (e ? 2 : 0) : t.includes(4) && t.includes(5) ? 45 : t.length ? t[0] : null; }) });
   [0, 1].forEach(e => {
     const red = novo('div', '', 'ljudi');
     red.append(novo('b', (P && P.na === e ? '👉 ' : '') + EKIPE[e] + ' '));

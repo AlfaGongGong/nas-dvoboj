@@ -28,7 +28,7 @@ const slikaTable = () => {
 };
 const figure = fn => {
   const d = el('div');
-  window.FIGURE.slike().slice(0, 7).forEach(u => { if (!u) return; const i = el('img', undefined, 'fig'); i.src = u; i.alt = 'Figura'; if (fn) i.onclick = () => fn(i); d.append(i); });
+  Object.values(window.FIGURE.slike()).forEach(u => { if (!u) return; const i = el('img', undefined, 'fig'); i.src = u; i.alt = 'Figura'; if (fn) i.onclick = () => fn(i); d.append(i); });
   return d;
 };
 /* živa sličica štanda, zaustavljena nakon trenutka */

@@ -14,6 +14,7 @@ window.FIGURE = { slike(samoModeli) {
       valjak(g, 0.35, 1.5, o.auto, 1.05, 0.55, 0).rotation.x = PI / 2;
       kocka(g, 2.2, 0.12, 1.56, 0xffd23f, 0, 0.92, 0);
       [-0.7, 0.7].forEach(x => [-0.78, 0.78].forEach(z => { valjak(g, 0.27, 0.16, 0x22202c, x, 0.2, z).rotation.x = PI / 2; valjak(g, 0.1, 0.18, 0xdfe3ea, x, 0.2, z).rotation.x = PI / 2; }));
+      g.userData.kola = g.children.length;
       kugla(g, 0.55, o.trup, 0, 1.15, 0);
       [-1, 1].forEach(d => kugla(g, 0.17, 0xffd3ae, d * 0.62, 1.08, 0.5));
       kugla(g, 0.95, 0xffd3ae, 0, 2.15, 0);
@@ -35,9 +36,16 @@ window.FIGURE = { slike(samoModeli) {
     kugla(jasa, 0.55, 0x3a2a22, 0, 1.52, 0.55).scale.set(1.2, 0.65, 0.75);
     const git = new T.Group(); git.position.set(0.85, 0.75, 0.85); git.rotation.z = -0.7; jasa.add(git);
     kugla(git, 0.34, 0xd62f3c, 0, 0, 0).scale.z = 0.25; kugla(git, 0.25, 0xd62f3c, 0, 0.32, 0).scale.z = 0.3; kocka(git, 0.1, 0.9, 0.08, 0x6b4226, 0, 0.9, 0);
+    /* Dani i Ira zajedno: jedna šira kolica */
+    const dvoje = new T.Group(), kola = new T.Group();
+    figura({ auto: 0x7a4be0, trup: 0 }).children.slice(0, dani.userData.kola).forEach(c => kola.add(c));
+    kocka(kola, 1.05, 0.7, 0.03, 0x6f8040, -0.53, 0.55, 0.77); kocka(kola, 1.05, 0.7, 0.03, 0xff4fbd, 0.53, 0.55, 0.77);
+    kola.scale.x = 1.3; dvoje.add(kola);
+    [[dani, -0.82], [ira, 0.82]].forEach(([f, x]) => { const o = new T.Group(); f.children.slice(f.userData.kola).forEach(c => o.add(c.clone())); o.scale.setScalar(0.74); o.position.set(x, 0.32, 0); dvoje.add(o); });
+
     const gost = b => { const g = figura({ auto: b, trup: b }); kapa(g, 0x7a4a24, 0.34); kapa(g, b, 0.22); kugla(g, 0.14, 0xfff4d6, 0, 3.2, -0.3); return g; };
 
-    if (samoModeli) return { 0: gost(0xff4f6d), 1: gost(0x2f9bff), 2: gost(0x3fd16a), 4: dani, 5: ira, 6: jasa };
+    if (samoModeli) return { 0: gost(0xff4f6d), 1: gost(0x2f9bff), 2: gost(0x3fd16a), 4: dani, 5: ira, 6: jasa, 45: dvoje };
     const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(200, 240);
     const k = new T.PerspectiveCamera(34, 200 / 240, 0.1, 50); k.position.set(2.4, 3, 7.4); k.lookAt(0, 1.6, 0);
     const out = {};

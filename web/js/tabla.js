@@ -22,7 +22,7 @@ const natpis = (tekst, boja, rub) => platno(512, 128, (g, w, h) => {
 
 /* ---------- glazba: šest vlastitih pjesama, sve sintetizirano u pregledniku ---------- */
 const GLAZBA = (() => {
-  let ac, glavni, muz, sat, korak = 0, kad = 0, nacin = 0;
+  let ac, glavni, muz, sat, korak = 0, kad = 0, nacin = 3;
   const niz = s => s.trim().split(/\s+/).map(x => x === '.' ? [] : x.split('+').map(Number));
   const P = (ime, brzina, val, jac, bas, mel, prat, bub) => ({ ime, brzina, val, jac, bas: niz(bas), mel: niz(mel), prat: niz(prat), bub });
   const PJESME = [
@@ -52,7 +52,7 @@ const GLAZBA = (() => {
       '62+65 . . . . . . . 62+65 . . . . . . . 58+62 . . . . . . . 61+64 . . . . . . .', '')
   ];
   const TISINA = PJESME.length;
-  try { const s = localStorage.getItem('pd-pjesma'); if (s !== null) nacin = (+s || 0) % (TISINA + 1); } catch (e) {}
+  try { const s = localStorage.getItem('pd-pjesma2'); if (s !== null) nacin = (+s || 0) % (TISINA + 1); } catch (e) {}
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   const ton = (n, t, traje, jac, tip, cilj) => {
     const o = ac.createOscillator(), g = ac.createGain();
@@ -91,7 +91,7 @@ const GLAZBA = (() => {
   const ikona = () => nacin === TISINA ? '🔇' : '🎵';
   const odaberi = i => {
     nacin = i; korak = 0;
-    try { localStorage.setItem('pd-pjesma', nacin); } catch (e) {}
+    try { localStorage.setItem('pd-pjesma2', nacin); } catch (e) {}
     kreni();
     if (glavni) glavni.gain.value = nacin === TISINA ? 0 : 0.8;
     return ikona();
