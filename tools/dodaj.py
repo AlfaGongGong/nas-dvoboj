@@ -15,11 +15,11 @@ def run(*a):
     return r.returncode == 0
 
 def glavno(od):
-    do = od + 19
-    f = pathlib.Path(f"kartice/kartice_{od:03}-{do:03}.md")
     blokovi = [b.strip().split("\n") for b in sys.stdin.read().strip().split("\n#\n")]
-    if len(blokovi) != 20 or any(len(b) != 6 or any(l.count("|") != 1 for l in b) for b in blokovi):
-        javi("FAIL: podaci nisu 20 kartica po 6 pitanja")
+    do = od + len(blokovi) - 1
+    f = pathlib.Path(f"kartice/kartice_{od:03}-{do:03}.md")
+    if not 1 <= len(blokovi) <= 20 or any(len(b) != 6 or any(l.count("|") != 1 for l in b) for b in blokovi):
+        javi("FAIL: podaci nisu 1-20 kartica po 6 pitanja")
         return
     novo = not f.exists()
     if novo:
