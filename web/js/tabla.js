@@ -20,10 +20,39 @@ const natpis = (tekst, boja, rub) => platno(512, 128, (g, w, h) => {
   g.fillStyle = boja; g.fillText(tekst, w / 2, h / 2, w - 20);
 });
 
-/* ---------- glazba: meki tonovi kao u Ne budi tatu, sve sintetizirano u pregledniku ---------- */
+/* ---------- glazba: šest vlastitih pjesama, sve sintetizirano u pregledniku ---------- */
 const GLAZBA = (() => {
-  let ac, glavni, muz, sat, korak = 0, kad = 0, nacin = 0;   /* 0 lunapark, 1 šuljanje (kao nbt), 2 tišina */
-  try { nacin = (+localStorage.getItem('pd-glazba') || 0) % 3; } catch (e) {}
+  let ac, glavni, muz, sat, korak = 0, kad = 0, nacin = 0;
+  const niz = s => s.trim().split(/\s+/).map(x => x === '.' ? [] : x.split('+').map(Number));
+  const P = (ime, brzina, val, jac, bas, mel, prat, bub) => ({ ime, brzina, val, jac, bas: niz(bas), mel: niz(mel), prat: niz(prat), bub });
+  const PJESME = [
+    P('Vrtuljak (valcer)', 0.21, 'triangle', 0.16,
+      '48 . . . . . 43 . . . . . 45 . . . . . 41 . . . . . 43 . . . . .  43 . . . . .',
+      '76 . 79 . 84 . 83 . 79 . 74 . 72 . 76 . 81 . 81 . 77 . 72 . 74 . 77 . 83 . 79 . . . . .',
+      '. . 64+67 . 64+67 . . . 62+67 . 62+67 . . . 64+69 . 64+69 . . . 65+69 . 65+69 . . . 62+65 . 62+65 . . . 62+65 . 62+65 .', ''),
+    P('Cirkuska polka', 0.15, 'square', 0.045,
+      '41 . 48 . 41 . 48 . 46 . 41 . 48 . 43 .',
+      '77 76 77 81 84 . 81 . 82 81 82 86 84 . 81 . 79 78 79 82 86 . 82 . 84 82 81 79 77 . . .',
+      '. . 65+69 . . . 65+69 . . . 65+70 . . . 64+67 .', 'k . h . k . h .'),
+    P('Disko kugla', 0.125, 'sawtooth', 0.04,
+      '45 . 57 . 45 . 57 . 41 . 53 . 43 . 55 .',
+      '69 . . 72 . . 76 . 74 . 72 . 69 . . . 65 . . 69 . . 72 . 74 . 71 . 67 . . .',
+      '. . . . 60+64 . . . . . . . 62+67 . . .', 'k . h . k . h . k . h . k . h h'),
+    P('Reggae na plaži', 0.19, 'sine', 0.17,
+      '43 . . 43 . . 47 50 48 . . 48 . . 52 50',
+      '74 . . . 71 . 74 . 76 . . 72 . . . . 74 . 76 . 79 . 74 . 72 . 71 . 67 . . .',
+      '. . 59+62 . . . 59+62 . . . 60+64 . . . 60+64 .', '. . h . k . h . . . h . k . h .'),
+    P('Igraonica 8-bit', 0.11, 'square', 0.04,
+      '36 . . 36 . . 36 . 41 . . 41 . . 43 .',
+      '72 76 79 84 79 76 72 . 77 81 84 89 84 81 77 . 79 83 86 91 86 83 79 . 84 . 79 . 72 . . .',
+      '.', 'k . . . h . . .'),
+    P('Zvjezdana noć', 0.36, 'sine', 0.15,
+      '50 . . . . . . . 46 . . . . . . . 43 . . . . . . . 45 . . . . . . .',
+      '74 . 77 . 81 . . . 82 . 81 . 77 . . . 79 . 74 . 70 . . . 73 . 76 . 69 . . .',
+      '62+65 . . . . . . . 62+65 . . . . . . . 58+62 . . . . . . . 61+64 . . . . . . .', '')
+  ];
+  const TISINA = PJESME.length;
+  try { const s = localStorage.getItem('pd-pjesma'); if (s !== null) nacin = (+s || 0) % (TISINA + 1); } catch (e) {}
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   const ton = (n, t, traje, jac, tip, cilj) => {
     const o = ac.createOscillator(), g = ac.createGain();
@@ -31,30 +60,24 @@ const GLAZBA = (() => {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(jac, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + traje);
     o.connect(g); g.connect(cilj || glavni); o.start(t); o.stop(t + traje + 0.05);
   };
-  const TEME = [
-    { korak: 0.3,
-      bas: [48,0,55,0, 45,0,52,0, 41,0,48,0, 43,0,50,0],
-      mel: [0,0,0,0,76,0,79,0, 0,0,0,0,72,0,76,0, 0,0,0,0,69,72,0,77, 0,0,0,0,74,0,71,0,
-            0,0,0,0,79,0,76,0, 0,0,0,0,81,79,0,76, 0,0,0,0,77,0,72,0, 0,0,74,0,72,0,0,0] },
-    { korak: 0.27,
-      bas: [45,0,52,0,45,0,51,52,44,0,52,0,41,0,40,0],
-      mel: [0,0,0,0,69,72,71,68,0,0,0,0,69,76,75,0,0,0,0,0,72,71,69,68,0,0,65,0,64,0,0,0] }
-  ];
   const sviraj = () => {
-    const T = TEME[nacin]; if (!T) return;
+    const T = PJESME[nacin]; if (!T) return;
     if (kad < ac.currentTime) kad = ac.currentTime + 0.05;
     while (kad < ac.currentTime + 0.35) {
-      const b = T.bas[korak % T.bas.length], m = T.mel[korak % T.mel.length];
-      if (b) ton(b, kad, 0.24, 0.3, 'triangle', muz);
-      if (m) { ton(m, kad, 0.6, 0.11, 'sine', muz); ton(m + 24, kad, 0.2, 0.018, 'sine', muz); }
-      if (korak % 4 === 2) ton(96, kad, 0.04, 0.012, 'triangle', muz);
-      kad += T.korak; korak++;
+      const u = a => a[korak % a.length];
+      u(T.bas).forEach(n => ton(n, kad, T.brzina * 1.5, 0.3, 'triangle', muz));
+      u(T.prat).forEach(n => ton(n, kad, T.brzina * 0.9, 0.06, 'triangle', muz));
+      u(T.mel).forEach(n => ton(n, kad, T.brzina * 2.2, T.jac, T.val, muz));
+      const b = T.bub ? u(T.bub.split(' ')) : '.';
+      if (b === 'k') ton(33, kad, 0.12, 0.45, 'sine', muz);
+      if (b === 'h') ton(112, kad, 0.03, 0.025, 'square', muz);
+      kad += T.brzina; korak++;
     }
   };
   const kreni = () => {
     if (!ac) {
       const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-      ac = new A(); glavni = ac.createGain(); glavni.gain.value = nacin === 2 ? 0 : 0.8; glavni.connect(ac.destination);
+      ac = new A(); glavni = ac.createGain(); glavni.gain.value = nacin === TISINA ? 0 : 0.8; glavni.connect(ac.destination);
       muz = ac.createGain(); muz.gain.value = 0.5; muz.connect(glavni);
     }
     if (ac.state === 'suspended' && !document.hidden) ac.resume();
@@ -62,19 +85,22 @@ const GLAZBA = (() => {
   };
   const zvuk = v => {
     if (!ac) return; const t = ac.currentTime + 0.01;
-    const niz = { tocno: [72,76,79,84], netocno: [55,50], skok: [79], vuci: [84, 91], slozi: [55], stand: [67,72,76,79,84], pobjeda: [72,72,72,76,79,76,79,84,88] }[v] || [];
-    niz.forEach((n, i) => ton(n, t + i * 0.11, v === 'skok' ? 0.12 : 0.35, v === 'skok' ? 0.12 : 0.22, 'triangle'));
+    const n = { tocno: [72,76,79,84], netocno: [55,50], skok: [79], vuci: [84, 91], slozi: [55], stand: [67,72,76,79,84], pobjeda: [72,72,72,76,79,76,79,84,88] }[v] || [];
+    n.forEach((x, i) => ton(x, t + i * 0.11, v === 'skok' ? 0.12 : 0.35, v === 'skok' ? 0.12 : 0.22, 'triangle'));
   };
-  const ikona = () => ['🎵', '🤫', '🔇'][nacin];
-  const promijeni = () => {
-    nacin = (nacin + 1) % 3; korak = 0;
-    try { localStorage.setItem('pd-glazba', nacin); } catch (e) {}
-    if (glavni) glavni.gain.value = nacin === 2 ? 0 : 0.8;
+  const ikona = () => nacin === TISINA ? '🔇' : '🎵';
+  const odaberi = i => {
+    nacin = i; korak = 0;
+    try { localStorage.setItem('pd-pjesma', nacin); } catch (e) {}
+    kreni();
+    if (glavni) glavni.gain.value = nacin === TISINA ? 0 : 0.8;
     return ikona();
   };
+  const promijeni = () => odaberi((nacin + 1) % (TISINA + 1));
+  const popis = () => PJESME.map(p => p.ime).concat('Tišina');
   document.addEventListener('pointerdown', kreni);
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
-  return { zvuk, ikona, promijeni };
+  return (window.GLAZBA = { zvuk, ikona, promijeni, odaberi, popis, trenutna: () => nacin });
 })();
 
 /* ---------- 3D ---------- */

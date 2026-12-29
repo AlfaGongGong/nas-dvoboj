@@ -15,7 +15,17 @@ body.uvod #meni-gumb{visibility:hidden}
 const meni = el('div'), popis = el('div'), gumb = el('button', '☰ Meni');
 meni.id = 'meni'; gumb.id = 'meni-gumb'; meni.append(popis); document.body.append(gumb, meni);
 const glazba = document.querySelector('#tabla button:not(.natrag)');
-if (glazba) glazba.className = 'glazba';
+if (glazba) { glazba.className = 'glazba'; glazba.onclick = () => izbor(); }
+function izbor() {
+  const G = window.GLAZBA, red = el('div');
+  const crtaj = () => red.replaceChildren(...G.popis().map((ime, i) => {
+    const b = el('button', (i === G.trenutna() ? '✅ ' : '▶ ') + ime);
+    b.style.cssText = 'display:block;width:100%;margin:6px 0';
+    b.onclick = () => { G.odaberi(i); glazba.textContent = G.ikona(); crtaj(); };
+    return b;
+  }));
+  crtaj(); list('🎵 Odaberi glazbu', el('p', 'Dodirni pjesmu da je čuješ. Ona s kvačicom ostaje.'), red);
+}
 
 const list = (naslov, ...djeca) => {
   const w = el('div', '', 'list'), x = el('button', '✔ Zatvori');

@@ -4,7 +4,8 @@ const q = new URLSearchParams(location.search);
 if (/^[0-9a-f]{32}$/.test(q.get('kljuc') || '')) { mem.set('pd-kljuc', q.get('kljuc')); q.delete('kljuc'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
 const kljuc = mem.get('pd-kljuc'), E = document.getElementById('e'), SL = FIGURE.slike(), EKIPE = ['Djeca', 'Roditelji'];
 const tabla = TABLA.napravi(document.getElementById('tabla'));
-let kod = q.get('soba'), ws, upis, stop = false, S = null, poruka = '', igram = false, botSat = null, otkriven = '', rokI = 0;
+const uAplikaciji = !!(window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches);
+let kod = q.get('soba') || (uAplikaciji ? mem.get('pd-zadnja') : null), ws, upis, stop = false, S = null, poruka = '', igram = false, botSat = null, otkriven = '', rokI = 0;
 const moji = {};
 const novo = (t, tekst, klasa) => { const x = document.createElement(t); if (tekst) x.textContent = tekst; if (klasa) x.className = klasa; return x; };
 const gumb = (t, fn, k) => { const b = novo('button', t, k); b.onclick = fn; return b; };
@@ -13,7 +14,7 @@ const salji = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); 
 const slika = n => { const s = novo('img'); s.src = SL[n] || ''; s.alt = '🎢'; return s; };
 
 function spoji() {
-  stop = false; prikazi(novo('p', 'Spajam…'));
+  stop = false; prikazi(novo('p', 'Spajam…')); mem.set('pd-zadnja', kod);
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/soba/' + kod);
   ws.onopen = () => { const t = mem.get('pd-soba-' + kod); salji(kljuc ? { t: 'udji', kljuc } : t ? { t: 'udji', tajna: t } : Object.assign({ t: 'udji' }, upis)); };
   ws.onmessage = e => {
@@ -194,6 +195,6 @@ function pocetak() {
   if (!kljuc) return prikazi(novo('p', 'Za ulaz treba poziv.'));
   prikazi(gumb('🌐 Nova soba', () => { kod = [...crypto.getRandomValues(new Uint8Array(10))].map(x => (x % 36).toString(36)).join(''); history.replaceState(null, '', '?soba=' + kod); spoji(); }));
 }
-window.IGRA = { slikaTable: () => tabla.slika ? tabla.slika() : '', sat: pjescani, stanje: () => S, salji, pozovi, kljuc: !!kljuc, novaSoba: () => { if (ws) { stop = true; ws.close(); } location.href = location.pathname; } };
+window.IGRA = { slikaTable: () => tabla.slika ? tabla.slika() : '', sat: pjescani, stanje: () => S, salji, pozovi, kljuc: !!kljuc, novaSoba: () => { if (ws) { stop = true; ws.close(); } mem.set('pd-zadnja', ''); location.href = location.pathname; } };
 pocetak();
 })();

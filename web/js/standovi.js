@@ -179,38 +179,36 @@
     }
   };
 
+  /* ključ "procjena" ostaje zbog spremljenih soba */
   S.procjena = {
-    ime: 'Procjena loptica', ikona: '🔵', opis: 'Loptice bljesnu na tren. Koliko ih je bilo? Tri kruga.',
+    ime: 'Lov na krtice', ikona: '🐹', opis: 'Lupi krticu čim proviri! Zlatna vrijedi 3, bombu ne diraj.',
     igraj(a) {
-      let runda = 0, zbroj = 0;
-      a.polje.style.touchAction = 'auto';
-      const novi = () => {
-        const n = 18 + Math.floor(a.rnd() * 55);
-        const mjesta = mijesaj([...Array(90).keys()], a.rnd).slice(0, n);
-        a.broj.textContent = 'Krug ' + (runda + 1) + '/3 · gledaj!';
-        a.polje.replaceChildren(...mjesta.map(m => a.el('span', 'position:absolute;width:6%;height:5%;border-radius:50%;background:#4fc3ff;left:' + (m % 9 * 11 + 1 + a.rnd() * 3) + '%;top:' + (Math.floor(m / 9) * 9.8 + 1 + a.rnd() * 3) + '%')));
-        a.po(2500, () => {
-          let poslano = false;
-          const broj = a.el('div', SREDINA + 'top:14%;font-size:72px', '40');
-          const klizac = a.el('input', 'position:absolute;left:6%;width:88%;top:48%;padding:0;margin:0');
-          klizac.type = 'range'; klizac.min = 0; klizac.max = 100; klizac.value = 40;
-          klizac.oninput = () => { broj.textContent = klizac.value; };
-          const gumb = a.el('button', 'position:absolute;left:20%;width:60%;top:68%', 'Potvrdi');
-          a.polje.replaceChildren(broj, klizac, gumb);
-          a.broj.textContent = 'Koliko ih je bilo?';
-          const posalji = () => {
-            if (poslano) return;
-            poslano = true; a.stani(rok);
-            const g = +klizac.value, b = Math.max(0, 100 - Math.abs(g - n) * 4);
-            zbroj += b; runda++;
-            a.polje.replaceChildren(a.el('div', SREDINA + 'top:35%;font-size:30px', 'Bilo ih je ' + n + ' · +' + b));
-            a.po(1800, runda < 3 ? novi : () => a.kraj(zbroj));
-          };
-          const rok = a.po(15000, posalji);
-          gumb.onpointerdown = posalji;
+      let bodovi = 0, ostalo = 25;
+      const mreza = a.el('div', 'display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;padding:16px 10px;height:100%;box-sizing:border-box');
+      a.polje.append(mreza);
+      const pisi = () => { a.broj.textContent = 'Bodovi ' + bodovi + ' · ' + ostalo + ' s'; };
+      const rupe = [];
+      for (let i = 0; i < 9; i++) {
+        const r = { b: a.el('button', 'margin:0;padding:0;max-width:100%;min-height:0;font-size:46px;border-radius:50%;background:#3a2412;border:5px solid #7a5230'), v: null, br: 0 };
+        r.b.onpointerdown = () => {
+          if (!r.v) return;
+          bodovi = Math.max(0, bodovi + r.v.b); r.v = null; r.b.textContent = '💥'; pisi();
+        };
+        mreza.append(r.b); rupe.push(r);
+      }
+      let kad = 700;
+      while (kad < 24000) {
+        const i = Math.floor(a.rnd() * 9), x = a.rnd(), traje = 1100 - kad / 60 + a.rnd() * 300;
+        const v = x < 0.2 ? { s: '💣', b: -3 } : x < 0.3 ? { s: '👑', b: 3 } : { s: '🐹', b: 1 };
+        a.po(kad, () => {
+          const r = rupe[i], moj = ++r.br;
+          r.v = v; r.b.textContent = v.s;
+          a.po(traje, () => { if (r.br === moj) { r.v = null; r.b.textContent = ''; } });
         });
-      };
-      novi();
+        kad += 380 + a.rnd() * 320;
+      }
+      const otkucaj = () => { ostalo--; pisi(); if (ostalo <= 0) a.kraj(bodovi); else a.po(1000, otkucaj); };
+      pisi(); a.po(1000, otkucaj);
     }
   };
 })(typeof module === 'object' ? module.exports : (window.STANDOVI = {}));

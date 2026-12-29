@@ -6,7 +6,7 @@ const ne = { greska: 'To sada nije moguće' };
 const MINUTA = 60000, MILOST = 3000, KARTA = 2800, ZADNJI = 100000;
 const sat = (P, ctx, uvod) => { if (P.faza === 'pitanje') P.rok = (ctx.sada || 0) + MINUTA + (uvod || 0); };
 /* rezultat bota po štandu: [najmanje, raspon] */
-const BOT = { streljana: [8, 18], cekic: [150, 110], memorija: [90, 60], ogledala: [50, 40], autici: [60, 50], procjena: [150, 100] };
+const BOT = { streljana: [8, 18], cekic: [150, 110], memorija: [90, 60], ogledala: [50, 40], autici: [60, 50], procjena: [12, 16] };
 const domacin = (s, pr) => [s.domacin, 4, 5, 6].find(f => pr.has(f) && s.igraci.some(i => i.figura === f));
 
 const udji = (soba, m, ctx) => {
