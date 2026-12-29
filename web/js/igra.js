@@ -26,7 +26,7 @@ function spoji() {
       stop = true; ws.close(); return prikazi(novo('p', m.poruka), gumb('Ponovno', pocetak));
     }
     const d = m.dogadjaj || {};
-    if (d.vrsta === 'odgovor') poruka = d.tocno ? '✅ Tačno!' : '❌ Netačno';
+    if (d.vrsta === 'odgovor') poruka = d.tocno ? '✅ Tačno!' : '❌ Netačno' + (d.rjesenje ? '. Tačno je: ' + d.rjesenje : '');
     if (d.isteklo) poruka = '⌛ Vrijeme je isteklo!';
     if (d.vrsta === 'stand') poruka = d.pobjednik === null ? '🤝 Neriješeno, igra se ponovno' : '🎯 Štand su dobili: ' + EKIPE[d.pobjednik];
     if (d.vrsta === 'odgovor') tabla.zvuk(d.tocno ? 'tocno' : 'netocno');
@@ -152,7 +152,7 @@ function crtaj() {
       izbor.append(new Option('Odaberi svoj ulog…', ''), ...PRAVILA.ULOZI[ja.ekipa].map((t, n) => new Option(t, n)));
       izbor.value = S.ulog[ja.ekipa] === null ? '' : S.ulog[ja.ekipa];
       izbor.onchange = () => { if (izbor.value !== '') salji({ t: 'ulog', i: +izbor.value }); };
-      d.push(izbor, novo('br'));
+      d.push(izbor, novo('br'), gumbTezina(), novo('br'));
       if (glavni) d.push(gumb(S.botovi === null ? '🤖 Igraj protiv botova' : '👪 Isključi botove', () => salji({ t: 'botovi', da: S.botovi === null })));
       if (kljuc) d.push(gumb('📨 Pozovi', pozovi));
     }
@@ -168,10 +168,14 @@ function crtaj() {
   if (P.faza === 'vuci') d.push(pitam ? gumb('🃏 Izvuci karticu', () => salji({ t: 'vuci' })) : novo('p', botRed ? '🤖 Bot je na potezu…' : EKIPE[1 - P.na] + ' izvlače karticu…'));
   else if (P.faza === 'pitanje') {
     const k = novo('div', '', 'k');
-    k.append(novo('small', 'Pitanje ' + (P.k + 1) + '/3'), pjescani(), novo('p', P.pitanje));
+    k.append(novo('small', 'Pitanje ' + (P.k + 1) + '/3'), P.upis ? novo('p', '⏸ Sat stoji') : pjescani(), novo('p', P.pitanje));
     if (botRed) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('p', '🤖 Bot razmišlja…'));
-    else if (sam && otkriven !== P.pitanje) k.append(gumb('👀 Pokaži odgovor', () => { otkriven = P.pitanje; stao = Math.max(0, rok - Date.now()); crtaj(); }));
-    else if (pitam) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('br'), gumb('Tačno', () => salji({ t: 'odgovor', tocno: true, k: P.k }), 'da'), gumb('Netačno', () => salji({ t: 'odgovor', tocno: false, k: P.k }), 'ne'));
+    else if (P.upis) {
+      k.append(novo('p', 'Upisano: „' + P.upis + '”'));
+      if (pitam) k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('br'), gumb('Priznaj', () => salji({ t: 'odgovor', tocno: true, k: P.k }), 'da'), gumb('Netačno', () => salji({ t: 'odgovor', tocno: false, k: P.k }), 'ne'));
+      else k.append(novo('p', 'Protivnici presuđuju…'));
+    } else if (P.ponudjeno) odgovaranje(k, P);
+    else k.append(novo('b', 'Odgovor: ' + P.odgovor), novo('p', EKIPE[P.na] + ' odgovaraju na svom mobitelu…'));
     d.push(k);
   } else {
     const sjeme = P.izazov.sjeme, gotov = P.odigrali.includes(S.ja);
@@ -183,6 +187,26 @@ function crtaj() {
     else d.push(novo('p', 'Čekamo ostale…'), Object.assign(novo('p'), { id: 'roki' }), gumb('Provjeri', () => salji({ t: 'bodovi', sjeme, b: moji[sjeme] || 0 })));
   }
   prikazi(...d, ...staze);
+}
+
+/* tri ponuđena su zadana; upis je teža varijanta, svatko bira na svom mobitelu */
+let skica = { id: '', t: '' };
+const tezi = () => mem.get('pd-tezina') === '1';
+const gumbTezina = () => gumb(tezi() ? '🔢 Vrati 3 ponuđena' : '🧠 Za pametologe: upis', () => { mem.set('pd-tezina', tezi() ? '0' : '1'); crtaj(); }, 'tezina');
+function odgovaranje(k, P) {
+  const posalji = (t, o) => salji({ t, o, br: P.br, k: P.k });
+  if (!tezi()) P.ponudjeno.forEach(o => k.append(gumb(o, () => posalji('izbor', o), 'izbor')));
+  else {
+    const id = P.br + '-' + P.k, polje = novo('input');
+    if (skica.id !== id) skica = { id, t: '' };
+    polje.value = skica.t; polje.maxLength = 60; polje.placeholder = 'Upiši odgovor'; polje.autocomplete = 'off';
+    const gotovo = () => { if (polje.value.trim()) posalji('upis', polje.value.trim()); };
+    polje.oninput = () => { skica.t = polje.value; };
+    polje.onkeydown = e => { if (e.key === 'Enter') gotovo(); };
+    polje.onfocus = () => setTimeout(() => polje.scrollIntoView({ block: 'center' }), 300);
+    k.append(polje, gumb('✔ Pošalji', gotovo, 'da'));
+  }
+  k.append(novo('br'), gumbTezina());
 }
 
 function obrazac() {

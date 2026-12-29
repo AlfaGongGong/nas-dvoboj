@@ -46,7 +46,7 @@ const prikaz = (w, igra) => {
 const kartica = () => {
   const k = el('div', undefined, 'k'), sat = window.IGRA.sat();
   sat.osvjezi(42000);
-  k.append(el('small', 'Pitanje 1/3'), sat, el('p', 'Koliko nogu ima pauk?'), el('b', 'Odgovor: osam'), el('br'), gumb('Tačno', () => {}, 'da'), gumb('Netačno', () => {}, 'ne'));
+  k.append(el('small', 'Pitanje 1/3'), sat, el('p', 'Koliko nogu ima pauk?'), gumb('6', () => {}, 'izbor'), gumb('8', () => {}, 'izbor'), gumb('10', () => {}, 'izbor'));
   return k;
 };
 
@@ -54,13 +54,13 @@ const pravila = () => {
   const w = stranica('📖 Pravila');
   const dio = (naslov, tekst, ...slike) => w.append(el('h3', naslov), el('p', tekst), ...slike);
   dio('Cilj', 'Igraju Djeca protiv Roditelja. Pobjeđuje ekipa koja prva stigne do pehara.', slikaTable(), figure());
-  dio('Pitanja', 'Ekipa koja nije na potezu vuče karticu, čita pitanje i sudi. Svaki tačan odgovor je jedno polje, najviše tri po potezu. Netačan odgovor predaje potez.', kartica());
+  dio('Pitanja', 'Ekipa koja nije na potezu vuče karticu. Ekipa na potezu na svom mobitelu bira jedan od tri odgovora, a igra sama sudi. Za pametologe: odgovor se može i upisati, pa ako ga igra ne prepozna, protivnici ga mogu priznati. Svaki tačan odgovor je jedno polje, najviše tri po potezu. Netačan odgovor predaje potez.', kartica());
   dio('Pješčani sat', 'Za svaki odgovor imate jednu minutu. Kad pijesak iscuri, odgovor se računa kao netačan.');
   dio('Štandovi', 'Na poljima 4, 8, 12 i 16 igraju obje ekipe. Gleda se prosjek ekipe, a pobjednik ide 2 polja. Na zadnjem štandu pobjednik osvaja igru. Od prvog rezultata ostali imaju 100 sekundi. Svaki štand igra se samo jednom.');
   Object.keys(window.STANDOVI).filter(x => x !== 'pokreni').forEach(x => { const s = window.STANDOVI[x]; dio(s.ikona + ' ' + s.ime, s.opis, prikaz(w, x)); });
   dio('Ulog', 'Prije početka svaka ekipa bira što će raditi ako izgubi.');
   ['Djeca', 'Roditelji'].forEach((ime, e) => w.append(el('p', ime + ': ' + window.PRAVILA.ULOZI[e].join(' · '))));
-  dio('Botovi', 'Ako igraš sam, odgovori, otkrij rješenje i pošteno označi.');
+  dio('Botovi', 'Ako igraš sam, biraš ili upisuješ odgovor. Kad upis nije prepoznat, pošteno ga sam presudi.');
   w.append(gumb('✔ Zatvori', w.zatvori));
 };
 
@@ -78,13 +78,13 @@ const vodic = () => {
   const KORACI = [
     () => [el('p', 'Ovo je lunapark. Tvoja ekipa vozi se do pehara.'), slikaTable(), gumb('Dalje ▶', dalje)],
     () => [el('p', 'Dodirni figuru koja ti se sviđa.'), figure(dalje)],
-    () => [el('p', 'Protivnici su na potezu, a ti im čitaš pitanje. Izvuci karticu!'), gumb('🃏 Izvuci karticu', dalje)],
+    () => [el('p', 'Karticu izvlači ekipa koja nije na potezu. Izvuci je!'), gumb('🃏 Izvuci karticu', dalje)],
     () => {
       const s = window.IGRA.sat(), k = el('div', undefined, 'k'), kraj = Date.now() + 60000;
       s.osvjezi(60000); sat = setInterval(() => s.osvjezi(kraj - Date.now()), 250);
-      k.append(s, el('p', 'Koliko nogu ima pauk?'), el('p', 'Protivnik kaže: „Osam!”'), el('b', 'Odgovor: osam'), el('br'),
-        gumb('Tačno', dalje, 'da'), gumb('Netačno', () => { k.append(el('p', 'Pogledaj rješenje još jednom 🙂')); }, 'ne'));
-      return [el('p', 'Sat mjeri jednu minutu. Presudi!'), k];
+      const krivo = () => { k.append(el('p', 'Probaj još jednom 🙂')); };
+      k.append(s, el('p', 'Koliko nogu ima pauk?'), gumb('6', krivo, 'izbor'), gumb('8', dalje, 'izbor'), gumb('10', krivo, 'izbor'));
+      return [el('p', 'Sat mjeri jednu minutu. Odaberi odgovor!'), k];
     },
     () => {
       const prvi = polje < 4;

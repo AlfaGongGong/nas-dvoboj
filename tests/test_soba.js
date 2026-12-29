@@ -36,7 +36,7 @@ for (let g = 0; g < 50; g++) {
     if (b.P.faza === 'izazov') assert(!L.potez(b, 6, { t: 'bodovi', sjeme: b.P.izazov.sjeme, b: Math.random() * 30 | 0 }, c2).greska);
     else if (b.P.na === 0) { assert(L.potez(b, 6, { t: 'vuci' }, c2).greska); assert(!L.potez(b, 6, { t: 'bot' }, c2).greska); }
     else if (b.P.faza === 'vuci') assert(!L.potez(b, 6, { t: 'vuci' }, c2).greska);
-    else { assert(L.pogled(b, 6, c2.prisutni).P.odgovor); assert(!L.potez(b, 6, { t: 'odgovor', k: b.P.k, tocno: Math.random() < 0.6 }, c2).greska); }
+    else { const v = L.pogled(b, 6, c2.prisutni).P; assert.strictEqual(v.ponudjeno.length, 3, v.pitanje + ' ' + v.ponudjeno); assert(!L.potez(b, 6, { t: 'odgovor', k: b.P.k, tocno: Math.random() < 0.6 }, c2).greska); }
   }
   assert.strictEqual(b.P.faza, 'kraj');
 }
@@ -68,3 +68,27 @@ const z4 = L.potez(s4, 4, { t: 'zatvori', sjeme: 7 }, u(102000)).dogadjaj;
 assert.strictEqual(z4.pobjednik, 0);
 assert.strictEqual(z4.ploca.length, 2);
 console.log('rok OK');
+
+/* tri ponuđena i upis */
+const K = require('../server/kartice.json');
+K.flat(2).forEach(([q, a], n) => {
+  const t = L.trojka(q, a, n);
+  assert.strictEqual(new Set(t).size, 3, q + ' ' + t.join(' | '));
+  assert.strictEqual(t.filter(x => L.vrijedi(q, a, x)).length, 1, q + ' ' + t.join(' | '));
+});
+assert(L.vrijedi('Ko je napisao Derviš i smrt?', 'Meša Selimović', 'selimovic'));
+assert(L.vrijedi('U kojem gradu je Koloseum?', 'U Rimu', 'Rim'));
+assert(!L.vrijedi('Glavni grad Australije?', 'Canberra', 'Sydney'));
+const s5 = ulaz(ulaz(null, 'j').soba, 'd').soba;
+L.potez(s5, 4, { t: 'ulog', i: 0 }, u(0)); L.potez(s5, 6, { t: 'ulog', i: 1 }, u(0));
+L.potez(s5, 6, { t: 'kreni' }, u(0)); L.potez(s5, 6, { t: 'vuci' }, u(0));
+const m5 = o => ({ t: 'upis', br: s5.P.br, k: s5.P.k, o });
+assert(L.potez(s5, 6, m5('x'), u(1000)).greska);
+assert.strictEqual(L.potez(s5, 4, m5('qqqq'), u(1000)).dogadjaj.vrsta, 'upis');
+assert.strictEqual(L.pogled(s5, 6, u(0).prisutni).P.upis, 'qqqq');
+assert(L.potez(s5, 4, { t: 'isteklo', br: s5.P.br, k: 0 }, u(90000)).greska);
+assert(!L.potez(s5, 6, { t: 'odgovor', k: 0, tocno: true }, u(90000)).greska);
+assert.strictEqual(s5.P.poz[0], 1);
+const tocan = K[s5.P.karta][0][1][1];
+assert(L.potez(s5, 4, { t: 'izbor', br: s5.P.br, k: 1, o: tocan }, u(91000)).dogadjaj.tocno);
+console.log('odgovaranje OK');
