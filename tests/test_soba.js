@@ -41,3 +41,18 @@ for (let g = 0; g < 50; g++) {
   assert.strictEqual(b.P.faza, 'kraj');
 }
 console.log('botovi OK');
+
+/* pješčani sat: prerano ne prolazi, nakon minute pitanje pada */
+const s3 = ulaz(ulaz(null, 'j').soba, 'd').soba;
+const u = sada => ({ rnd: Math.random, prisutni: new Set([4, 6]), sada });
+L.potez(s3, 4, { t: 'ulog', i: 0 }, u(1000)); L.potez(s3, 6, { t: 'ulog', i: 1 }, u(1000));
+assert(!L.potez(s3, 6, { t: 'kreni' }, u(1000)).greska);
+assert(!L.potez(s3, 6, { t: 'vuci' }, u(1000)).greska);
+assert.strictEqual(L.pogled(s3, 4, u(1000).prisutni, 1000).P.ostalo, 60000);
+const isteklo = { t: 'isteklo', br: s3.P.br, k: 0 };
+assert(L.potez(s3, 4, isteklo, u(50000)).greska);
+assert(L.potez(s3, 6, { t: 'odgovor', k: 0, tocno: true }, u(70000)).greska);
+assert(!L.potez(s3, 4, isteklo, u(65000)).greska);
+assert.strictEqual(s3.P.na, 1);
+assert(L.potez(s3, 4, isteklo, u(66000)).greska);
+console.log('sat OK');

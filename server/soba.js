@@ -3,6 +3,10 @@ const R = require('../web/js/pravila.js');
 const K = require('./kartice.json');
 const TROJE = { 4: ['Dani', 0], 5: ['Ira', 0], 6: ['Jasa', 1] };
 const ne = { greska: 'To sada nije moguće' };
+const MINUTA = 60000, MILOST = 3000;
+const sat = (P, ctx) => { if (P.faza === 'pitanje') P.rok = (ctx.sada || 0) + MINUTA; };
+/* rezultat bota po štandu: [najmanje, raspon] */
+const BOT = { streljana: [8, 18], cekic: [150, 110], memorija: [90, 60], ogledala: [50, 40], autici: [60, 50], procjena: [150, 100] };
 const domacin = (s, pr) => [s.domacin, 4, 5, 6].find(f => pr.has(f) && s.igraci.some(i => i.figura === f));
 
 const udji = (soba, m, ctx) => {
@@ -37,7 +41,7 @@ const zakljuci = (soba, ctx) => {
   const b = [0, 1].map(e => soba.igraci.filter(i => i.ekipa === e && P.bodovi[i.figura] !== undefined).map(i => P.bodovi[i.figura]));
   const ceka = soba.igraci.some(i => i.ekipa !== soba.botovi && ctx.prisutni.has(i.figura) && P.bodovi[i.figura] === undefined);
   let bot = null;
-  if (botIma(soba) && !ceka && b[1 - soba.botovi].length) { bot = 8 + Math.floor(ctx.rnd() * 18); b[soba.botovi] = [bot]; }
+  if (botIma(soba) && !ceka && b[1 - soba.botovi].length) { const [od, ras] = BOT[P.izazov.igra]; bot = od + Math.floor(ctx.rnd() * ras); b[soba.botovi] = [bot]; }
   if (ceka || !b[0].length || !b[1].length) return { dogadjaj: { vrsta: 'bodovi' } };
   const o = R.rezultat(P, b, ctx.rnd);
   P.bodovi = {};
@@ -81,25 +85,41 @@ const potez = (soba, ja, m, ctx) => {
   if (m.t === 'bot') {
     if (soba.botovi !== P.na || (ctx.sada || 0) - (soba.botAt || 0) < 700) return ne;
     soba.botAt = ctx.sada || 0;
-    if (R.vuci(P)) return { dogadjaj: { vrsta: 'vuci' } };
+    if (R.vuci(P)) { sat(P, ctx); return { dogadjaj: { vrsta: 'vuci' } }; }
     const tocno = ctx.rnd() < 0.65;
-    return R.odgovor(P, tocno, ctx.rnd) ? { dogadjaj: { vrsta: 'odgovor', tocno } } : ne;
+    if (!R.odgovor(P, tocno, ctx.rnd)) return ne;
+    sat(P, ctx);
+    return { dogadjaj: { vrsta: 'odgovor', tocno } };
   }
   if (m.t === 'bodovi') {
     if (P.faza !== 'izazov' || m.sjeme !== P.izazov.sjeme || !Number.isFinite(m.b) || m.b < 0) return ne;
     if (P.bodovi[ja] === undefined) P.bodovi[ja] = m.b;
     return zakljuci(soba, ctx);
   }
+  /* pijesak je iscurio: svaki mobitel to smije javiti, vrijedi prvi */
+  if (m.t === 'isteklo') {
+    if (P.faza !== 'pitanje' || m.br !== P.br || m.k !== P.k || !P.rok || (ctx.sada || 0) < P.rok + MILOST) return ne;
+    R.odgovor(P, false, ctx.rnd);
+    return { dogadjaj: { vrsta: 'odgovor', tocno: false, isteklo: true } };
+  }
   /* karticu vuče i sudi ekipa koja nije na potezu */
   if (soba.botovi === P.na || (i.ekipa === P.na && soba.botovi !== 1 - P.na)) return ne;
-  if (m.t === 'vuci') return R.vuci(P) ? { dogadjaj: { vrsta: 'vuci' } } : ne;
-  if (m.t === 'odgovor' && m.k === P.k && typeof m.tocno === 'boolean' && R.odgovor(P, m.tocno, ctx.rnd))
+  if (m.t === 'vuci') {
+    if (!R.vuci(P)) return ne;
+    sat(P, ctx);
+    return { dogadjaj: { vrsta: 'vuci' } };
+  }
+  if (m.t === 'odgovor' && m.k === P.k && typeof m.tocno === 'boolean') {
+    if (m.tocno && soba.botovi !== 1 - P.na && P.rok && (ctx.sada || 0) > P.rok + MILOST) return ne;
+    if (!R.odgovor(P, m.tocno, ctx.rnd)) return ne;
+    sat(P, ctx);
     return { dogadjaj: { vrsta: 'odgovor', tocno: m.tocno } };
+  }
   return ne;
 };
 
 /* odgovor vidi samo ekipa koja pita */
-const pogled = (soba, ja, prisutni) => {
+const pogled = (soba, ja, prisutni, sada) => {
   const P = soba.P, i = soba.igraci.find(x => x.figura === ja);
   let v = null;
   if (P) {
@@ -107,6 +127,7 @@ const pogled = (soba, ja, prisutni) => {
     if (P.faza === 'pitanje') {
       const [pitanje, odgovor] = K[P.karta][P.na][P.k];
       v.pitanje = pitanje;
+      v.ostalo = P.rok ? Math.max(0, P.rok - (sada || 0)) : null;
       if (i && (i.ekipa !== P.na || soba.botovi === 1 - P.na)) v.odgovor = odgovor;
     }
   }

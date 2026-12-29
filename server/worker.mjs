@@ -56,7 +56,7 @@ export class Soba {
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws !== bez && ws.deserializeAttachment();
       if (!a) continue;
-      try { ws.send(JSON.stringify({ t: 'stanje', soba: L.pogled(soba, a.figura, p), dogadjaj })); } catch (e) { /* veza se zatvara */ }
+      try { ws.send(JSON.stringify({ t: 'stanje', soba: L.pogled(soba, a.figura, p, Date.now()), dogadjaj })); } catch (e) { /* veza se zatvara */ }
     }
   }
 
