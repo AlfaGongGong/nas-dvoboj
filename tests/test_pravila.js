@@ -25,4 +25,8 @@ for (let g = 0; g < 500; g++) {
   assert.strictEqual(P.faza, 'kraj');
   assert.strictEqual(P.poz[P.pobjednik], R.CILJ);
 }
+P = R.nova(150, Math.random);
+assert.deepStrictEqual([P.br, P.brI], [0, 0]);
+R.vuci(P); [1, 2, 3].forEach(() => R.odgovor(P, true, Math.random)); R.vuci(P); R.odgovor(P, false, Math.random); R.vuci(P); R.odgovor(P, true, Math.random);
+assert.deepStrictEqual([P.br, P.brI], [3, 1]);
 console.log('pravila OK');

@@ -62,7 +62,7 @@ const GLAZBA = (() => {
   };
   const zvuk = v => {
     if (!ac) return; const t = ac.currentTime + 0.01;
-    const niz = { tocno: [72,76,79,84], netocno: [55,50], skok: [79], stand: [67,72,76,79,84], pobjeda: [72,72,72,76,79,76,79,84,88] }[v] || [];
+    const niz = { tocno: [72,76,79,84], netocno: [55,50], skok: [79], vuci: [84, 91], slozi: [55], stand: [67,72,76,79,84], pobjeda: [72,72,72,76,79,76,79,84,88] }[v] || [];
     niz.forEach((n, i) => ton(n, t + i * 0.11, v === 'skok' ? 0.12 : 0.35, v === 'skok' ? 0.12 : 0.22, 'triangle'));
   };
   const ikona = () => ['🎵', '🤫', '🔇'][nacin];
@@ -152,7 +152,7 @@ function napravi(host) {
   [-1, 1].forEach(d => dodaj(pehar, new T.TorusGeometry(0.22, 0.05, 8, 20), zlato, d * 0.44, 0.92, 0));
 
   /* panoramski kotač */
-  const kotac = new T.Group(), postolje = new T.Group(); postolje.position.set(-4.3, 0, -4.3); postolje.scale.setScalar(0.85); sc.add(postolje);
+  const kotac = new T.Group(), postolje = new T.Group(); postolje.position.set(-5, 0, -7.4); postolje.scale.setScalar(0.85); sc.add(postolje);
   kotac.position.y = 2.1; postolje.add(kotac);
   [-1, 1].forEach(d => { dodaj(postolje, new T.BoxGeometry(0.13, 2.3, 0.13), mat(0x8a7bd8), d * 0.5, 1.05, -0.15).rotation.z = d * 0.42; });
   dodaj(kotac, new T.TorusGeometry(1.6, 0.06, 8, 48), mat(0xff4fbd, 0.8)); dodaj(kotac, new T.TorusGeometry(1.0, 0.04, 8, 40), mat(0x35c8ff, 0.8));
@@ -165,7 +165,7 @@ function napravi(host) {
   }
 
   /* vrtuljak */
-  const vrt = new T.Group(); vrt.position.set(4.3, 0, -4.3); vrt.scale.setScalar(0.9); sc.add(vrt);
+  const vrt = new T.Group(); vrt.position.set(5.2, 0, -7.4); vrt.scale.setScalar(0.9); sc.add(vrt);
   dodaj(vrt, new T.CylinderGeometry(1.35, 1.45, 0.25, 32), mat(0x6d4bd1, 0.35), 0, 0.12, 0);
   dodaj(vrt, new T.CylinderGeometry(0.18, 0.18, 1.7, 12), mat(0xffd23f, 0.4), 0, 1.05, 0);
   dodaj(vrt, new T.ConeGeometry(1.55, 0.8, 32), new T.MeshPhongMaterial({ map: pruge('#c02a9c'), emissive: 0x331133 }), 0, 2.3, 0);
@@ -200,6 +200,8 @@ function napravi(host) {
     sc.add(o); rakete.push({ o, v, t: 0 });
   };
 
+  const karte = window.KARTE.napravi(T, sc, kam, GLAZBA.zvuk);
+
   /* figure na stazi */
   const igraci = [0, 1].map(e => {
     const g = new T.Group(); sc.add(g); g.visible = false;
@@ -212,7 +214,7 @@ function napravi(host) {
   const sad = new T.Vector3(); let sadD = 30, sadK = 0, cijela = 30, sirina = 0, visina = 0, ploca = -1;
   const NAGIB = 0.96;
   const postavi = (c, d, kut) => { kam.position.set(c.x + Math.sin(kut) * Math.cos(NAGIB) * d, Math.sin(NAGIB) * d, c.z + Math.cos(kut) * Math.cos(NAGIB) * d); kam.lookAt(c); };
-  const tocke = [...rubovi.filter((_, i) => i !== 8 && i !== 9).map(([x, z]) => new T.Vector3(x, 0, z)), new T.Vector3(-3, 0, 10), new T.Vector3(3, 0, 10), new T.Vector3(0, 1.5, -8.4)];
+  const tocke = [...rubovi.filter((_, i) => i !== 8 && i !== 9).map(([x, z]) => new T.Vector3(x, 0, z)), new T.Vector3(-3, 0, 10), new T.Vector3(3, 0, 10), new T.Vector3(0, 1.5, -8.4), ...[-5.8, 5.8].flatMap(x => [new T.Vector3(x, 0, -5.6), new T.Vector3(x, 0, 9.2)])];
   const srediste = new T.Vector3(0, 0, 0.5);
   /* cijela tabla stane u dio zaslona iznad ploče s gumbima */
   const uklopi = () => {
@@ -348,8 +350,10 @@ function napravi(host) {
     else if (prati) {
       const meta = new T.Vector3();
       let d = blizina();
-      if (hoda) { meta.copy(hoda.g.position).setY(0); meta.z -= 1; if (cijelaTabla) d = cijela * 0.55; }
+      if (karte.slaze()) { meta.copy(srediste); d = cijela; }
+      else if (hoda) { meta.copy(hoda.g.position).setY(0); meta.z -= 1; if (cijelaTabla) d = cijela * 0.55; }
       else if (cijelaTabla) { meta.copy(srediste); d = cijela; }
+      else if (karte.meta()) { meta.copy(karte.meta()); d = Math.max(d, 14); }
       else {
         const [a, b] = igraci.map(p => p.g), moj = igraci[na].g;
         if (a.visible && b.visible && a.position.distanceTo(b.position) < 5) meta.copy(a.position).add(b.position).multiplyScalar(0.5);
@@ -361,6 +365,7 @@ function napravi(host) {
       sad.lerp(meta, k); sadD += (d - sadD) * k; sadK -= Math.atan2(Math.sin(sadK), Math.cos(sadK)) * k;
     }
     postavi(sad, sadD, sadK);
+    karte.kadar(dt, h, ph);
     r.render(sc, kam);
   };
   requestAnimationFrame(kadar);
@@ -372,6 +377,7 @@ function napravi(host) {
       na = s.na;
       if (s.kraj && !kraj) GLAZBA.zvuk('pobjeda');
       kraj = s.kraj;
+      karte.stanje(s.karte, !uvod && vidljivo);
       igraci.forEach((p, e) => {
         const f = s.figure[e];
         if (f !== p.figura) {

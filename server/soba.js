@@ -103,7 +103,7 @@ const pogled = (soba, ja, prisutni) => {
   const P = soba.P, i = soba.igraci.find(x => x.figura === ja);
   let v = null;
   if (P) {
-    v = { na: P.na, poz: P.poz, faza: P.faza, k: P.k, izazov: P.izazov, pobjednik: P.pobjednik, odigrali: Object.keys(P.bodovi).map(Number) };
+    v = { br: P.br, brI: P.brI || 0, na: P.na, poz: P.poz, faza: P.faza, k: P.k, izazov: P.izazov, pobjednik: P.pobjednik, odigrali: Object.keys(P.bodovi).map(Number) };
     if (P.faza === 'pitanje') {
       const [pitanje, odgovor] = K[P.karta][P.na][P.k];
       v.pitanje = pitanje;

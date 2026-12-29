@@ -26,6 +26,7 @@ body.tabla3d.pitanje #e{max-height:58vh}
 <script src="js/pravila.js"></script>
 <script src="js/figure.js"></script>
 <script src="js/verzija.js"></script>
+<script src="js/karte.js"></script>
 <script src="js/tabla.js"></script>
 <script>
 (() => {
@@ -109,6 +110,7 @@ function crtaj() {
   const P = S.P, ja = S.igraci.find(i => i.figura === S.ja), glavni = S.domacin === S.ja, d = [];
   tabla.mala(!!P && P.faza === 'pitanje');
   tabla.stanje({ poz: P ? P.poz : [0, 0], na: P ? P.na : 0, kraj: !!P && P.faza === 'kraj', igra: !!P,
+    karte: P ? { faza: P.faza, br: P.br || 0, brI: P.brI || 0, na: P.na, sjeme: P.izazov ? P.izazov.sjeme : 0 } : null,
     figure: [0, 1].map(e => { const m = S.igraci.filter(i => i.ekipa === e), f = m.find(i => i.prisutan) || m[0]; return S.botovi === e ? (e ? 2 : 0) : f ? f.figura : null; }) });
   [0, 1].forEach(e => {
     const red = novo('div', '', 'ljudi');

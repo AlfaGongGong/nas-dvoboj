@@ -6,13 +6,14 @@
   const nova = (brojKartica, rnd) => {
     const spil = [...Array(brojKartica).keys()];
     for (let i = spil.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spil[i], spil[j]] = [spil[j], spil[i]]; }
-    return { na: 0, poz: [0, 0], faza: 'vuci', spil, br: 0, karta: null, k: 0, izazov: null, zadnja: null, pobjednik: null };
+    return { na: 0, poz: [0, 0], faza: 'vuci', spil, br: 0, brI: 0, karta: null, k: 0, izazov: null, zadnja: null, pobjednik: null };
   };
 
   /* sjeme: svi mobiteli iz njega slože isti, svaki put novi raspored */
   const noviIzazov = (P, rnd) => {
     const moguce = IGRE.filter(x => x !== P.zadnja);
     P.zadnja = moguce[Math.floor(rnd() * moguce.length)];
+    P.brI = (P.brI || 0) + 1;
     Object.assign(P, { faza: 'izazov', karta: null, izazov: { igra: P.zadnja, sjeme: Math.floor(rnd() * 1e9) } });
   };
 
