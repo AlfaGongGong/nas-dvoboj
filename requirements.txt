@@ -1,0 +1,1 @@
+# Potreban je samo Python 3, bez dodatnih paketa.
